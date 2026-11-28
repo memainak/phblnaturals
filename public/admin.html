@@ -14,44 +14,31 @@
     <img src="/assets/phbl_name.png" alt="PHBL Naturals" width="150" height="44">
     <h1>Admin sign in</h1>
 
-    <!-- Step 1: email -->
-    <form class="form" data-email-form>
+    <!-- Email + password (Firebase Authentication) -->
+    <form class="form" data-password-form>
       <div class="field">
         <label for="adminEmail">Admin email</label>
-        <input id="adminEmail" name="email" type="email" required autocomplete="email" placeholder="you@example.com">
-        <span class="hint" data-email-hint>We’ll email you a sign-in link.</span>
+        <input id="adminEmail" name="email" type="email" required autocomplete="username" placeholder="you@example.com">
       </div>
-      <button class="btn btn-primary btn-block" type="submit" data-email-submit>Email me a sign-in link</button>
-    </form>
-
-    <!-- Step 2 (link): waiting for the email -->
-    <div class="form" data-link-sent hidden>
-      <p class="notice notice-ok" data-link-message></p>
-      <p class="card-size">Open the link on this device and browser. It works once and expires after a while; ask for a new one if needed.</p>
-      <button class="btn btn-ghost btn-block" type="button" data-link-again>Use a different email</button>
-    </div>
-
-    <!-- Step 2: code -->
-    <form class="form" data-code-form hidden>
-      <p class="notice notice-ok" data-code-sent></p>
       <div class="field">
-        <label for="adminCode">Sign-in code</label>
-        <input id="adminCode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="6-digit code">
+        <label for="adminPassword">Password</label>
+        <input id="adminPassword" name="password" type="password" required autocomplete="current-password">
       </div>
       <button class="btn btn-primary btn-block" type="submit">Sign in</button>
-      <button class="btn btn-ghost btn-block" type="button" data-change-email>Use a different email</button>
+      <button class="link login-switch" type="button" data-forgot>Forgot password?</button>
     </form>
 
     <!-- Backup: admin key -->
     <form class="form" data-login-form hidden>
       <div class="field">
         <label for="adminKey">Admin key</label>
-        <input id="adminKey" name="key" type="password" required autocomplete="current-password">
+        <input id="adminKey" name="key" type="password" required autocomplete="off">
         <span class="hint">The ADMIN_KEY set in the Vercel project.</span>
       </div>
       <button class="btn btn-primary btn-block" type="submit">Sign in with key</button>
     </form>
 
+    <p class="notice notice-ok" data-login-ok hidden></p>
     <p class="notice notice-error" data-login-error hidden></p>
     <button class="link login-switch" type="button" data-toggle-key>Sign in with the admin key instead</button>
   </div>
