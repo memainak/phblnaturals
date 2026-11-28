@@ -19,10 +19,17 @@
       <div class="field">
         <label for="adminEmail">Admin email</label>
         <input id="adminEmail" name="email" type="email" required autocomplete="email" placeholder="you@example.com">
-        <span class="hint">We’ll email you a 6-digit sign-in code.</span>
+        <span class="hint" data-email-hint>We’ll email you a sign-in link.</span>
       </div>
-      <button class="btn btn-primary btn-block" type="submit">Email me a code</button>
+      <button class="btn btn-primary btn-block" type="submit" data-email-submit>Email me a sign-in link</button>
     </form>
+
+    <!-- Step 2 (link): waiting for the email -->
+    <div class="form" data-link-sent hidden>
+      <p class="notice notice-ok" data-link-message></p>
+      <p class="card-size">Open the link on this device and browser. It works once and expires after a while; ask for a new one if needed.</p>
+      <button class="btn btn-ghost btn-block" type="button" data-link-again>Use a different email</button>
+    </div>
 
     <!-- Step 2: code -->
     <form class="form" data-code-form hidden>

@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 import express from 'express';
 import { config } from '../config.js';
 import { one, query } from '../db.js';
+import { verifyFirebaseIdToken } from '../firebaseAuth.js';
 import { sendMail } from '../mailer.js';
 import { rateLimit } from '../middleware.js';
 import { HttpError, normaliseEmail, randomToken, sha256 } from '../util.js';
@@ -118,4 +119,33 @@ adminAuthRouter.post('/logout', async (req, res) => {
   const token = req.get('x-admin-session');
   if (token) await query('DELETE FROM admin_sessions WHERE token_hash = $1', [sha256(token)]);
   res.json({ ok: true });
+});
+
+/**
+ * POST /api/admin-auth/firebase { idToken }
+ *
+ * Sign-in through Firebase Authentication's email link: Google emails the
+ * link and, once it is clicked, the browser holds a Firebase ID token for that
+ * address. The token is verified here against Google's signing keys, and only
+ * a verified address on the admin list gets an admin session.
+ */
+adminAuthRouter.post('/firebase', rateLimit(20, 15 * 60_000), async (req, res) => {
+  const payload = await verifyFirebaseIdToken(req.body?.idToken);
+  const email = normaliseEmail(payload.email);
+
+  if (!email || payload.email_verified !== true) {
+    throw new HttpError(401, 'That sign-in did not include a verified email address.');
+  }
+  if (!isAdminEmail(email)) {
+    throw new HttpError(403, `${email} is not an admin of this shop.`);
+  }
+
+  const token = randomToken(32);
+  const { expires_at: expiresAt } = await one(
+    `INSERT INTO admin_sessions (token_hash, email, expires_at)
+     VALUES ($1, $2, now() + make_interval(hours => $3)) RETURNING expires_at`,
+    [sha256(token), email, ADMIN_SESSION_HOURS]
+  );
+
+  res.json({ ok: true, token, email, expiresAt });
 });

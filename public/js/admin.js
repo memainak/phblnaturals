@@ -7,6 +7,7 @@
  * signs out.
  */
 import { $, $$, esc, img, money, toast } from './core.js';
+import { finishSignIn, friendlyError, isSignInLink, rememberedEmail, sendSignInLink } from './admin-firebase.js';
 
 const SESSION_STORE = 'phbl_admin_session';
 const KEY_STORE = 'phbl_admin_key';
@@ -66,12 +67,17 @@ const showLoginError = message => {
 };
 
 function showStep(step) {
-  $('[data-email-form]').hidden = step !== 'email';
+  $('[data-email-form]').hidden = step !== 'email' && step !== 'confirm';
   $('[data-code-form]').hidden = step !== 'code';
+  $('[data-link-sent]').hidden = step !== 'link';
+  $('[data-email-hint]').textContent = step === 'confirm'
+    ? 'Confirm the email you asked for the link with, to finish signing in.'
+    : 'We’ll email you a sign-in link.';
+  $('[data-email-submit]').textContent = step === 'confirm' ? 'Finish signing in' : 'Email me a sign-in link';
   $('[data-login-form]').hidden = step !== 'key';
-  $('[data-toggle-key]').textContent = step === 'key' ? 'Sign in with an email code instead' : 'Sign in with the admin key instead';
+  $('[data-toggle-key]').textContent = step === 'key' ? 'Sign in with an email link instead' : 'Sign in with the admin key instead';
   showLoginError('');
-  const focus = { email: '#adminEmail', code: '#adminCode', key: '#adminKey' }[step];
+  const focus = { email: '#adminEmail', confirm: '#adminEmail', code: '#adminCode', key: '#adminKey' }[step];
   setTimeout(() => $(focus)?.focus(), 0);
 }
 
@@ -88,22 +94,40 @@ function signOut() {
 
 let pendingEmail = '';
 
+let confirming = false;
+
+async function completeLink(email) {
+  const idToken = await finishSignIn(email);
+  const { token } = await post('/api/admin-auth/firebase', { idToken });
+  adminSession = token;
+  adminKey = '';
+  sessionStorage.setItem(SESSION_STORE, token);
+  history.replaceState(null, '', '/admin');
+  start();
+}
+
 $('[data-email-form]').addEventListener('submit', async event => {
   event.preventDefault();
   const button = event.target.querySelector('button');
   button.disabled = true;
   showLoginError('');
+  const email = event.target.email.value.trim();
   try {
-    pendingEmail = event.target.email.value.trim();
-    const { message } = await post('/api/admin-auth/request', { email: pendingEmail });
-    showStep('code');
-    $('[data-code-sent]').textContent = `${message} Check ${pendingEmail}, including the spam folder.`;
+    if (confirming) {
+      await completeLink(email);
+    } else {
+      await sendSignInLink(email);
+      showStep('link');
+      $('[data-link-message]').textContent = `Sign-in link sent to ${email}. Check your inbox, including the spam folder.`;
+    }
   } catch (error) {
-    showLoginError(error.message);
+    showLoginError(friendlyError(error));
   } finally {
     button.disabled = false;
   }
 });
+
+$('[data-link-again]').addEventListener('click', () => showStep('email'));
 
 $('[data-code-form]').addEventListener('submit', async event => {
   event.preventDefault();
@@ -662,4 +686,21 @@ sf.addEventListener('submit', async e => {
 /* ------------------------------------------------------------------ boot */
 
 if (adminSession || adminKey) start().catch(() => signOut());
-else showStep('email');
+else if (isSignInLink()) {
+  const email = rememberedEmail();
+  if (email) {
+    showStep('email');
+    $('[data-email-submit]').disabled = true;
+    $('[data-email-hint]').textContent = 'Finishing sign-in…';
+    completeLink(email).catch(error => {
+      $('[data-email-submit]').disabled = false;
+      showStep('email');
+      showLoginError(friendlyError(error));
+      history.replaceState(null, '', '/admin');
+    });
+  } else {
+    // Link opened in another browser: ask which email it was sent to.
+    confirming = true;
+    showStep('confirm');
+  }
+} else showStep('email');

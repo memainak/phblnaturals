@@ -465,6 +465,8 @@ try {
   await call('/api/admin-auth/logout', { method: 'POST', body: {}, headers: { 'X-Admin-Session': sessionToken } });
   ok('signing out ends the session',
     (await call('/api/admin/stats', { headers: { 'X-Admin-Session': sessionToken } })).status === 401);
+  ok('a fake Firebase sign-in token is refused',
+    (await call('/api/admin-auth/firebase', { method: 'POST', body: { idToken: 'not.a.token' } })).status === 401);
   ok('the admin key still works as a backup', (await call('/api/admin/stats', admin)).status === 200);
 
   console.log('\nmisc');
