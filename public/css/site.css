@@ -182,8 +182,9 @@ p { margin: 0; }
   overflow: hidden; transition: box-shadow .2s ease-out, transform .2s ease-out;
 }
 .card:hover { box-shadow: var(--shadow-2); transform: translateY(-2px); }
-.card-media { display: block; aspect-ratio: 1; background: var(--surface-2); }
-.card-media img { width: 100%; height: 100%; object-fit: contain; padding: var(--s-4); }
+.card-media { display: block; aspect-ratio: 1; overflow: hidden; background: var(--surface-2); }
+.card-media img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease-out; }
+.card:hover .card-media img { transform: scale(1.03); }
 .card-body { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-4); flex: 1; }
 .card-cat { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
 .card-title { font-family: var(--font-body); font-size: 16px; font-weight: 600; line-height: 1.35; letter-spacing: 0; }
@@ -308,14 +309,18 @@ select.input-sm { height: 40px; padding: 0 var(--s-3); border: 1px solid var(--b
 
 /* ---------------------------------------------------------- product page */
 
-.pdp { display: grid; grid-template-columns: 7fr 5fr; gap: var(--s-12); padding: var(--s-8) 0 var(--s-24); }
-.pdp-media { display: grid; gap: var(--s-3); }
-.pdp-main { aspect-ratio: 1; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); }
-.pdp-main img { width: 100%; height: 100%; object-fit: contain; padding: var(--s-8); }
+.pdp { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s-12); align-items: start; padding: var(--s-8) 0 var(--s-24); }
+/* minmax(0, …) lets the columns shrink below the photo's natural width;
+   without it a large photo widens its column and runs under the details. */
+.pdp > * { min-width: 0; }
+.pdp-media { display: grid; gap: var(--s-3); position: sticky; top: calc(var(--header-h) + var(--s-4)); }
+.pdp-main { aspect-ratio: 1; width: 100%; overflow: hidden; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-md); }
+.pdp-main img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .thumbs { display: flex; gap: var(--s-3); flex-wrap: wrap; }
 .thumbs button { width: 72px; height: 72px; padding: var(--s-1); border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); cursor: pointer; }
 .thumbs button[aria-pressed="true"] { border-color: var(--accent); }
-.thumbs img { width: 100%; height: 100%; object-fit: contain; }
+.thumbs button { overflow: hidden; }
+.thumbs img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; }
 .pdp-info h1 { font-size: clamp(30px, 4vw, 44px); }
 .pdp-info .card-cat { margin-bottom: var(--s-2); }
 .pdp-info .price strong { font-size: 28px; }
@@ -336,7 +341,7 @@ details.acc summary { cursor: pointer; font-weight: 600; list-style: none; displ
 details.acc summary::after { content: '+'; color: var(--text-muted); }
 details.acc[open] summary::after { content: '–'; }
 details.acc p { margin-top: var(--s-3); color: var(--text-muted); white-space: pre-line; }
-@media (max-width: 860px) { .pdp { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .pdp { grid-template-columns: minmax(0, 1fr); gap: var(--s-8); } .pdp-media { position: static; } }
 
 /* ------------------------------------------------------------ cart drawer */
 
