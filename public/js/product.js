@@ -61,7 +61,7 @@ async function render() {
         <button class="btn btn-primary" type="button" data-buy ${p.inStock ? '' : 'disabled'}>Buy now</button>
       </div>
       <div class="pdp-perks">
-        <div><svg class="icon"><use href="#i-truck"/></svg> Free delivery on orders over ${money(s.freeShippingOver)}</div>
+        <div><svg class="icon"><use href="#i-truck"/></svg> Delivered in 5–7 days · free on orders over ${money(s.freeShippingOver)}</div>
         ${s.codEnabled ? '<div><svg class="icon"><use href="#i-cash"/></svg> Cash on delivery available</div>' : ''}
         <div><svg class="icon"><use href="#i-return"/></svg> Report damaged or wrong items within 2 days</div>
       </div>
