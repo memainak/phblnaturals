@@ -260,6 +260,14 @@ try {
   const emptied = await call('/api/cart');
   ok('the cart is emptied after checkout', emptied.data.cart.count === 0);
 
+  const upiBody = { name: 'Smoke Test', email, phone: '9876543210', address: '12 Test Street, Test City, 700001', payment: 'UPI', items: [{ productId: 5, qty: 1 }] };
+  ok('UPI is refused while no UPI ID or Razorpay is set',
+    (await call('/api/orders', { method: 'POST', body: upiBody })).status === 400);
+  ok('a bad UPI ID is rejected in settings',
+    (await call('/api/admin/settings', { headers: { 'X-Admin-Key': ADMIN_KEY }, method: 'PUT', body: { upiId: 'not a upi' } })).status === 400);
+  await call('/api/admin/settings', { headers: { 'X-Admin-Key': ADMIN_KEY }, method: 'PUT', body: { upiId: 'phbl@okaxis' } });
+  ok('/api/config offers direct UPI once a UPI ID is set',
+    (await call('/api/config')).data.payments.upiDirect === true);
   const onlineOrder = await call('/api/orders', {
     method: 'POST',
     body: {
@@ -276,6 +284,12 @@ try {
 
   ok('Razorpay is reported as unconfigured',
     (await call('/api/payments/razorpay/order', { method: 'POST', body: { orderId: onlineOrder.data.order.id } })).status === 503);
+
+  const upiId_ = onlineOrder.data.order.id;
+  ok('a bad UPI reference is refused',
+    (await call(`/api/orders/${upiId_}/upi-ref`, { method: 'POST', keepCookie: false, body: { phone: '9876543210', ref: '12' } })).status === 400);
+  const refd = await call(`/api/orders/${upiId_}/upi-ref`, { method: 'POST', keepCookie: false, body: { phone: '9876543210', ref: '1234 5678 9012' } });
+  ok('the customer can send a UPI reference', refd.data.order?.upiRef === '123456789012');
 
   const mine = await call('/api/orders');
   ok('GET /api/orders lists the customer\'s orders', mine.data.orders.length === 2);

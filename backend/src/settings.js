@@ -52,6 +52,9 @@ export const DEFAULTS = Object.freeze({
   shippingFlat: config.pricing.shippingFlat,
   codFee: config.pricing.codFee,
   codEnabled: true,
+  // Direct UPI (used while Razorpay is not connected). Empty upiId hides it.
+  upiId: '',
+  upiName: "Dr. Trinath's PHBL Naturals",
 
   // Contact
   whatsapp: '+91 89810 15679',
@@ -124,6 +127,8 @@ const FIELDS = {
   shippingFlat: money,
   codFee: money,
   codEnabled: bool,
+  upiId: v => { const s = text(60)(v); if (s && !/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(s)) throw bad('Enter a UPI ID like shopname@okaxis.'); return s; },
+  upiName: text(60),
   whatsapp: text(30),
   supportHours: text(80),
   email: text(120),
@@ -184,7 +189,8 @@ export async function pricingRules() {
     freeShippingOver: s.freeShippingOver,
     shippingFlat: s.shippingFlat,
     codFee: s.codFee,
-    codEnabled: s.codEnabled
+    codEnabled: s.codEnabled,
+    upiId: s.upiId
   };
 }
 

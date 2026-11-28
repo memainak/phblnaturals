@@ -53,6 +53,7 @@ export async function shapeOrder(row, { includeContact = true, client = null } =
     order.notes = row.notes;
   }
   if (row.razorpay_order_id) order.razorpayOrderId = row.razorpay_order_id;
+  if (row.upi_ref) order.upiRef = row.upi_ref;
 
   return order;
 }
@@ -82,7 +83,7 @@ export async function createOrder({ body, user }) {
         ? await all('SELECT product_id AS "productId", qty FROM carts WHERE user_id = $1', [user.id])
         : [];
 
-  const quote = await priceBasket(items, body?.payment ?? body?.paymentMethod ?? 'upi');
+  const quote = await priceBasket(items, body?.payment ?? body?.paymentMethod ?? 'upi', { checkAvailable: true });
 
   const id = orderId();
   const online = isOnlineMethod(quote.paymentMethod);

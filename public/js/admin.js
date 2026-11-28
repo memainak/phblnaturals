@@ -477,7 +477,7 @@ async function loadOrders() {
             <td>${esc(o.customer?.name)}<div class="card-size">${esc(o.customer?.phone)}</div></td>
             <td>${o.items.reduce((n, i) => n + i.qty, 0)}</td>
             <td>${money(o.total)}</td>
-            <td>${o.paymentMethod === 'cod' ? 'COD' : 'Online'} · ${esc(o.paymentStatus)}</td>
+            <td>${o.paymentMethod === 'cod' ? 'COD' : o.paymentMethod === 'upi' ? 'UPI' : 'Online'} · ${esc(o.paymentStatus)}${o.upiRef && o.paymentStatus !== 'paid' ? ' · <strong>check UTR</strong>' : ''}</td>
             <td><span class="status-pill">${esc(o.status)}</span></td>
           </tr>`
         )
@@ -510,7 +510,8 @@ function renderOrder(o) {
             <select id="o-pay" data-set-pay>${PAY.map(s => `<option ${s === o.paymentStatus ? 'selected' : ''}>${s}</option>`).join('')}</select>
           </div>
         </div>
-        <p class="card-size">Placed ${new Date(o.placedAt).toLocaleString('en-IN')} · ${o.paymentMethod === 'cod' ? 'Cash on delivery' : 'Online payment'}</p>
+        <p class="card-size">Placed ${new Date(o.placedAt).toLocaleString('en-IN')} · ${o.paymentMethod === 'cod' ? 'Cash on delivery' : o.paymentMethod === 'upi' ? 'UPI' : 'Online payment'}</p>
+        ${o.upiRef ? `<p class="notice notice-ok">UPI transaction ID from the customer: <strong>${esc(o.upiRef)}</strong>. Find it in your bank or UPI app, then set Payment to “paid”.</p>` : ''}
         <p class="card-size">Cancelling returns the items to stock automatically.</p>
       </div>
       <div class="summary-lines">
@@ -619,7 +620,9 @@ const TEXT_GROUPS = [
     ['freeShippingOver', 'Free delivery on orders over (₹)', 'number'],
     ['shippingFlat', 'Delivery charge below that (₹)', 'number'],
     ['codEnabled', 'Offer cash on delivery', 'checkbox'],
-    ['codFee', 'Cash on delivery fee (₹)', 'number']
+    ['codFee', 'Cash on delivery fee (₹)', 'number'],
+    ['upiId', 'Your UPI ID for direct UPI payments (e.g. shop@okaxis; empty hides UPI)'],
+    ['upiName', 'Name shown in the customer\'s UPI app']
   ]],
   ['Contact & social', [
     ['whatsapp', 'WhatsApp number'],

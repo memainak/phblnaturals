@@ -1,4 +1,5 @@
 import express from 'express';
+import { query } from '../db.js';
 import { rateLimit, requireAuth } from '../middleware.js';
 import {
   cancelOrder,
@@ -23,6 +24,30 @@ ordersRouter.post('/', rateLimit(12, 60_000), async (req, res) => {
       ? 'Create a Razorpay order at POST /api/payments/razorpay/order to collect payment.'
       : 'Cash on delivery order confirmed.'
   });
+});
+
+/**
+ * POST /api/orders/:id/upi-ref { phone, ref }
+ * After paying the shop's UPI ID directly, the customer sends the UPI
+ * transaction reference (UTR). The admin checks it in the bank app and marks
+ * the order paid. The phone on the order is the shared secret, as in lookup.
+ */
+ordersRouter.post('/:id/upi-ref', rateLimit(10, 60_000), async (req, res) => {
+  const row = await findOrder(req.params.id);
+  if (!row) throw notFound('No order was found with that id.');
+  const isOwner = req.user && row.user_id === req.user.id;
+  if (!isOwner && normalisePhone(req.body?.phone) !== row.phone) {
+    throw new HttpError(403, 'The mobile number does not match this order.');
+  }
+  if (row.payment_method !== 'upi' || row.payment_status === 'paid' || row.status === 'cancelled') {
+    throw new HttpError(409, 'This order does not need a UPI reference.');
+  }
+  const ref = String(req.body?.ref ?? '').replace(/\s/g, '').toUpperCase();
+  if (!/^[A-Z0-9]{8,30}$/.test(ref)) {
+    throw new HttpError(400, 'Enter the 12-digit UPI transaction ID (UTR) shown in your UPI app.');
+  }
+  await query('UPDATE orders SET upi_ref = $1, updated_at = now() WHERE id = $2', [ref, row.id]);
+  res.json({ ok: true, order: await shapeOrder(await findOrder(row.id)) });
 });
 
 /** GET /api/orders — the signed-in customer's own order history. */

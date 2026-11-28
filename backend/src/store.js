@@ -1,5 +1,6 @@
 import { all, one, query } from './db.js';
 import { pricingRules } from './settings.js';
+import { razorpayEnabled } from './config.js';
 import { HttpError, bad, posInt } from './util.js';
 
 /* --------------------------------------------------------------- products */
@@ -91,7 +92,7 @@ export const clearCart = userId => query('DELETE FROM carts WHERE user_id = $1',
  * Re-prices a basket from the database. The client's prices are never trusted:
  * only product ids and quantities are read from the request.
  */
-export async function priceBasket(rawItems, paymentMethod = 'upi') {
+export async function priceBasket(rawItems, paymentMethod = 'upi', { checkAvailable = false } = {}) {
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     throw bad('Your cart is empty.');
   }
@@ -147,7 +148,10 @@ export async function priceBasket(rawItems, paymentMethod = 'upi') {
   }
 
   const method = normalisePaymentMethod(paymentMethod);
-  const { freeShippingOver, shippingFlat, codFee, codEnabled } = await pricingRules();
+  const { freeShippingOver, shippingFlat, codFee, codEnabled, upiId } = await pricingRules();
+  if (checkAvailable && method !== 'cod' && !razorpayEnabled && !(method === 'upi' && upiId)) {
+    throw bad(method === 'upi' ? 'UPI payment is not available right now.' : 'Card payment is not available yet. Please pay by UPI or cash on delivery.');
+  }
   if (method === 'cod' && !codEnabled) {
     throw bad('Cash on delivery is not available right now. Please pay online.');
   }

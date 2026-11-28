@@ -17,6 +17,8 @@ function renderMethods() {
   if (config.payments.razorpay) {
     methods.push(['upi', 'UPI', 'Google Pay, PhonePe, Paytm or any UPI app']);
     methods.push(['card', 'Card or net banking', 'Debit card, credit card or net banking']);
+  } else if (config.payments.upiDirect) {
+    methods.push(['upi', 'UPI', 'Scan a QR or pay from Google Pay, PhonePe, Paytm or any UPI app']);
   }
   if (config.payments.cod) {
     methods.push(['cod', 'Cash on delivery', config.pricing.codFee ? `${money(config.pricing.codFee)} handling fee` : 'Pay when it arrives']);
@@ -165,7 +167,8 @@ form.addEventListener('submit', async event => {
     }
 
     clearCart();
-    location.href = `/track.html?id=${encodeURIComponent(order.id)}&phone=${phone}&placed=1`;
+    const upi = requiresPayment && !config.payments.razorpay ? '&pay=upi' : '';
+    location.href = `/track.html?id=${encodeURIComponent(order.id)}&phone=${phone}&placed=1${upi}`;
   } catch (error) {
     showError(error.message);
     button.disabled = false;

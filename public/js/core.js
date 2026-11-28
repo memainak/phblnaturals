@@ -357,7 +357,51 @@ function bindChrome() {
 }
 
 /** Call once per page. */
+/* -------------------------------------------------------------- language */
+
+/**
+ * The top-bar language menu translates the page with Google Translate. The
+ * choice is kept in the "googtrans" cookie, which Google's script reads on
+ * every page, so it carries across the whole site.
+ */
+const LANGS = ['en', 'bn', 'hi', 'or'];
+
+function currentLang() {
+  const m = document.cookie.match(/(?:^|; )googtrans=\/en\/([a-z-]+)/);
+  return m && LANGS.includes(m[1]) ? m[1] : 'en';
+}
+
+function setLangCookie(lang) {
+  const host = location.hostname;
+  const domains = ['', host, host.split('.').slice(-2).join('.')];
+  for (const d of new Set(domains)) {
+    const dom = d ? `; domain=.${d.replace(/^\./, '')}` : '';
+    document.cookie = lang === 'en'
+      ? `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/${dom}`
+      : `googtrans=/en/${lang}; path=/${dom}`;
+  }
+}
+
+function initLanguage() {
+  const select = $('[data-lang]');
+  if (!select) return;
+  const lang = currentLang();
+  select.value = lang;
+  select.addEventListener('change', () => {
+    setLangCookie(select.value);
+    location.reload();
+  });
+  if (lang === 'en') return;
+  window.googleTranslateInit = () =>
+    new window.google.translate.TranslateElement({ pageLanguage: 'en', includedLanguages: LANGS.join(','), autoDisplay: false }, 'google_translate_element');
+  const s = document.createElement('script');
+  s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateInit';
+  s.async = true;
+  document.head.appendChild(s);
+}
+
 export function initPage() {
+  initLanguage();
   bindChrome();
   applySettings();
   renderCart().catch(() => {});

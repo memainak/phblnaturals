@@ -119,6 +119,9 @@ export function createApp({ serveFrontend = true } = {}) {
       },
       payments: {
         cod: s.codEnabled,
+        upiDirect: !razorpayEnabled && Boolean(s.upiId),
+        upiId: !razorpayEnabled ? s.upiId || null : null,
+        upiName: s.upiName,
         razorpay: razorpayEnabled,
         razorpayKeyId: razorpayEnabled ? config.razorpay.keyId : null
       },

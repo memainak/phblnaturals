@@ -275,6 +275,7 @@ const MIGRATIONS = `
 ALTER TABLE products ADD COLUMN IF NOT EXISTS concern TEXT NOT NULL DEFAULT '';
 ALTER TABLE products ADD COLUMN IF NOT EXISTS tags    TEXT NOT NULL DEFAULT '';
 ALTER TABLE products ADD COLUMN IF NOT EXISTS gallery TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders   ADD COLUMN IF NOT EXISTS upi_ref TEXT;
 
 -- Product photos uploaded from the admin panel. Stored in Postgres so the shop
 -- needs no separate file-storage account; served from /media/<id>.
