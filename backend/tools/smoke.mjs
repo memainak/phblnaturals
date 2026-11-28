@@ -436,7 +436,7 @@ try {
   const html = await page.text();
   ok('the home page is served with its header and footer',
     page.ok && html.includes('class="site-header"') && html.includes('Ad-Venture') && !html.includes('<!-- @'));
-  for (const p of ['/shop.html', '/product.html', '/checkout.html', '/track.html', '/account.html', '/refund-policy.html']) {
+  for (const p of ['/shop.html', '/product.html', '/checkout.html', '/track.html', '/account.html', '/refund-policy.html', '/about.html', '/contact.html', '/faq.html', '/shipping-policy.html']) {
     ok(`${p} is served`, (await fetch(`${BASE}${p}`)).ok);
   }
   const adminPage = await fetch(`${BASE}/admin`);

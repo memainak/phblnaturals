@@ -308,6 +308,10 @@ async function applySettings() {
       el.hidden = false;
     }
   });
+  $$('[data-money]').forEach(el => {
+    const value = s[el.dataset.money];
+    if (value !== '' && value != null && Number.isFinite(Number(value))) el.textContent = money(value);
+  });
   $$('[data-whatsapp-link]').forEach(el => {
     el.href = whatsappLink(s.whatsapp);
   });

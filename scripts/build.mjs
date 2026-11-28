@@ -103,7 +103,8 @@ const shell = read(path.join(SITE, 'policy.html'));
 const POLICIES = [
   ['privacy-policy.html', 'privacy.html', 'Privacy Policy', `How ${brand} collects, uses and protects your personal information.`],
   ['refund-policy.html', 'refund.html', 'Refund Policy', `${brand} refund and return policy: tell us within ${days} days of delivery.`],
-  ['terms-and-conditions.html', 'terms.html', 'Terms & Conditions', `The terms that apply when you shop with ${brand}.`]
+  ['terms-and-conditions.html', 'terms.html', 'Terms & Conditions', `The terms that apply when you shop with ${brand}.`],
+  ['shipping-policy.html', 'shipping.html', 'Shipping Policy', `Where ${brand} delivers, delivery charges and what to expect.`]
 ];
 
 for (const [file, content, title, description] of POLICIES) {

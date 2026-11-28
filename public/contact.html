@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- @head -->
+  <title>Contact us | Dr. Trinath's PHBL Naturals</title>
+  <meta name="description" content="Contact PHBL Naturals by WhatsApp, phone, email or the contact form.">
+</head>
+<body>
+<!-- @header -->
+
+<main id="main" class="container">
+  <div class="page-head">
+    <p class="crumbs"><a href="/">Home</a> / Contact us</p>
+    <h1>Contact us</h1>
+    <p>Questions about a product, an order or a delivery? We’re happy to help.</p>
+  </div>
+
+  <div class="two-col">
+    <form class="panel form" data-contact-form novalidate>
+      <h2>Send us a message</h2>
+      <div class="field-row">
+        <div class="field"><label for="c-name">Your name</label><input id="c-name" name="name" required minlength="2" autocomplete="name"></div>
+        <div class="field"><label for="c-phone">Mobile number <span class="hint">(optional)</span></label><input id="c-phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel"></div>
+      </div>
+      <div class="field"><label for="c-email">Email</label><input id="c-email" name="email" type="email" required autocomplete="email"></div>
+      <div class="field">
+        <label for="c-subject">Topic</label>
+        <select id="c-subject" name="subject">
+          <option>Question about a product</option>
+          <option>Order or delivery</option>
+          <option>Return or refund</option>
+          <option>Wholesale or business enquiry</option>
+          <option>Something else</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="c-message">Message</label>
+        <textarea id="c-message" name="message" required minlength="10" maxlength="4000" placeholder="If it is about an order, include the order number (PHBL-…)"></textarea>
+      </div>
+      <p class="notice notice-error" data-error hidden></p>
+      <p class="notice notice-ok" data-ok hidden></p>
+      <button class="btn btn-primary" type="submit">Send message</button>
+    </form>
+
+    <aside class="panel contact-card">
+      <h2>Reach us directly</h2>
+      <a class="btn btn-primary btn-block" href="#" data-whatsapp-link target="_blank" rel="noopener"><svg class="icon"><use href="#i-chat"/></svg> Chat on WhatsApp</a>
+      <dl>
+        <div><dt>Phone</dt><dd><a class="link" href="tel:+918981015679" data-setting="phone" data-setting-href="phone">+91 89810 15679</a></dd></div>
+        <div><dt>Email</dt><dd><a class="link" href="mailto:phblnaturals@gmail.com" data-setting="email" data-setting-href="email">phblnaturals@gmail.com</a></dd></div>
+        <div><dt>Address</dt><dd data-setting="address">Saratpally, Midnapore, Paschim Medinipur</dd></div>
+        <div data-hours-row hidden><dt>Support hours</dt><dd data-setting="supportHours" hidden></dd></div>
+        <div><dt>Grievance officer</dt><dd data-setting="grievanceOfficer">Mr. Indrajit Dhar, National Sales Manager</dd></div>
+      </dl>
+      <p class="card-size">Already ordered? <a class="link" href="/track.html">Track your order</a> with your order number and mobile number.</p>
+    </aside>
+  </div>
+</main>
+
+<!-- @footer -->
+<script type="module" src="/js/contact.js"></script>
+</body>
+</html>
