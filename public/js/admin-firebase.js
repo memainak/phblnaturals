@@ -52,18 +52,6 @@ export async function signInWithPassword(email, password) {
   const { auth, instance } = await firebase();
   const credential = await auth.signInWithEmailAndPassword(instance, email, password);
 
-  // Accounts added in the Firebase console start unverified, and the server
-  // only accepts verified admin emails. Send the verification email once, and
-  // ask the admin to click it and sign in again.
-  if (!credential.user.emailVerified) {
-    await auth.sendEmailVerification(credential.user, { url: `${location.origin}/admin` });
-    auth.signOut(instance).catch(() => {});
-    const error = new Error(
-      `One-time step: we’ve emailed a verification link to ${email}. Click it (check spam too), then sign in again here.`
-    );
-    error.code = 'phbl/verify-email';
-    throw error;
-  }
 
   const idToken = await credential.user.getIdToken();
   // The shop keeps its own admin session; the Firebase one is not needed.

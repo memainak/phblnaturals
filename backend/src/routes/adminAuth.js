@@ -133,7 +133,11 @@ adminAuthRouter.post('/firebase', rateLimit(20, 15 * 60_000), async (req, res) =
   const payload = await verifyFirebaseIdToken(req.body?.idToken);
   const email = normaliseEmail(payload.email);
 
-  if (!email || payload.email_verified !== true) {
+  // Email + password accounts are created by the shop in the Firebase console
+  // (public sign-up is switched off), so their address does not also need to
+  // be verified. Any other kind of Firebase sign-in still must be verified.
+  const provider = payload.firebase?.sign_in_provider;
+  if (!email || (provider !== 'password' && payload.email_verified !== true)) {
     throw new HttpError(401, 'That sign-in did not include a verified email address.');
   }
   if (!isAdminEmail(email)) {
