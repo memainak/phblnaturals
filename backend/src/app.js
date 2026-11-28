@@ -12,6 +12,7 @@ import {
   securityHeaders
 } from './middleware.js';
 import { adminRouter } from './routes/admin.js';
+import { adminAuthRouter } from './routes/adminAuth.js';
 import { authRouter } from './routes/auth.js';
 import { cartRouter } from './routes/cart.js';
 import { contentRouter } from './routes/content.js';
@@ -132,6 +133,7 @@ export function createApp({ serveFrontend = true } = {}) {
   app.use('/api/orders', ordersRouter);
   app.use('/api/payments', paymentsRouter);
   app.use('/api', contentRouter); // /api/newsletter, /api/contact
+  app.use('/api/admin-auth', adminAuthRouter);
   app.use('/api/admin', adminRouter);
 
   app.use(notFoundHandler);

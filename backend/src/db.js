@@ -286,6 +286,21 @@ CREATE TABLE IF NOT EXISTS images (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Admin sign-in by emailed code: one pending code per address, and sessions.
+CREATE TABLE IF NOT EXISTS admin_codes (
+  email       TEXT        PRIMARY KEY,
+  code_hash   TEXT        NOT NULL,
+  expires_at  TIMESTAMPTZ NOT NULL,
+  attempts    INTEGER     NOT NULL DEFAULT 0,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  token_hash  TEXT        PRIMARY KEY,
+  email       TEXT        NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at  TIMESTAMPTZ NOT NULL
+);
+
 -- Editable site content and shop rules (banner text, shipping, contacts...).
 CREATE TABLE IF NOT EXISTS settings (
   key         TEXT        PRIMARY KEY,
@@ -302,6 +317,8 @@ export async function initDb() {
 }
 
 export async function cleanupExpiredSessions() {
+  await query('DELETE FROM admin_sessions WHERE expires_at <= now()');
+  await query('DELETE FROM admin_codes WHERE expires_at <= now()');
   const { rowCount } = await query('DELETE FROM sessions WHERE expires_at <= now()');
   return rowCount ?? 0;
 }
@@ -310,6 +327,6 @@ export async function cleanupExpiredSessions() {
 export async function dropAll() {
   await exec(`
     DROP TABLE IF EXISTS order_items, orders, carts, sessions, users,
-                         products, newsletter, messages, images, settings CASCADE
+                         products, newsletter, messages, images, settings, admin_codes, admin_sessions CASCADE
   `);
 }

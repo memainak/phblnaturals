@@ -3,7 +3,8 @@
 body.admin { background: var(--bg); }
 
 .admin-login { min-height: 100vh; display: grid; place-items: center; padding: var(--s-6); }
-.admin-login form { width: min(420px, 100%); }
+.admin-login .login-card { width: min(420px, 100%); }
+.login-switch { background: none; border: 0; padding: 0; cursor: pointer; font-size: 14px; justify-self: center; }
 .admin-login h1 { font-size: 28px; }
 
 .admin-app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }

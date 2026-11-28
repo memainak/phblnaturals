@@ -124,21 +124,40 @@ export function requireAuth(req, _res, next) {
   return next();
 }
 
-export function requireAdmin(req, _res, next) {
-  if (!config.adminKey) {
-    return next(new HttpError(503, 'Admin access is not configured. Set ADMIN_KEY in the environment.'));
-  }
+/**
+ * Admin access: either a session from the emailed-code sign-in (header
+ * X-Admin-Session) or the ADMIN_KEY (header X-Admin-Key), which stays as a
+ * backup way in.
+ */
+export async function requireAdmin(req, _res, next) {
+  try {
+    const session = req.get('x-admin-session');
+    if (session) {
+      const row = await one(
+        'SELECT email FROM admin_sessions WHERE token_hash = $1 AND expires_at > now()',
+        [sha256(session)]
+      );
+      if (row) {
+        req.admin = { email: row.email };
+        return next();
+      }
+      return next(new HttpError(401, 'Your admin session has ended. Please sign in again.'));
+    }
 
-  const supplied =
-    req.get('x-admin-key') ||
-    (req.get('authorization') || '').replace(/^Bearer\s+/i, '') ||
-    req.query.key;
+    const supplied =
+      req.get('x-admin-key') ||
+      (req.get('authorization') || '').replace(/^Bearer\s+/i, '') ||
+      req.query.key;
 
-  if (!supplied || !safeEqual(supplied, config.adminKey)) {
+    if (config.adminKey && supplied && safeEqual(supplied, config.adminKey)) {
+      req.admin = { email: null };
+      return next();
+    }
     if (req.user?.role === 'admin') return next();
-    return next(new HttpError(401, 'Invalid admin key.'));
+    return next(new HttpError(401, 'Please sign in to the admin panel.'));
+  } catch (error) {
+    return next(error);
   }
-  return next();
 }
 
 /* ---------------------------------------------------------------- cookies */

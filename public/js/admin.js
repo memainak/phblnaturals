@@ -1,18 +1,27 @@
 /**
- * Admin panel. Every request carries the admin key in the X-Admin-Key header;
- * the key is kept in sessionStorage, so closing the tab signs out.
+ * Admin panel.
+ *
+ * Sign-in is by a 6-digit code emailed to an admin address; the resulting
+ * session token goes in the X-Admin-Session header. The ADMIN_KEY still works
+ * as a backup (X-Admin-Key). Both live in sessionStorage, so closing the tab
+ * signs out.
  */
 import { $, $$, esc, img, money, toast } from './core.js';
 
+const SESSION_STORE = 'phbl_admin_session';
 const KEY_STORE = 'phbl_admin_key';
+let adminSession = sessionStorage.getItem(SESSION_STORE) || '';
 let adminKey = sessionStorage.getItem(KEY_STORE) || '';
 let products = [];
 let settings = {};
 
 /* -------------------------------------------------------------------- api */
 
+const authHeaders = () =>
+  adminSession ? { 'X-Admin-Session': adminSession } : adminKey ? { 'X-Admin-Key': adminKey } : {};
+
 async function admin(path, { method = 'GET', body, raw, contentType } = {}) {
-  const headers = { 'X-Admin-Key': adminKey };
+  const headers = authHeaders();
   if (raw) headers['Content-Type'] = contentType;
   else if (body !== undefined) headers['Content-Type'] = 'application/json';
 
@@ -29,8 +38,19 @@ async function admin(path, { method = 'GET', body, raw, contentType } = {}) {
   }
   if (res.status === 401) {
     signOut();
-    throw new Error('Your session ended. Please sign in again.');
+    throw new Error(data.error || 'Your session ended. Please sign in again.');
   }
+  if (!res.ok || data.ok === false) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+async function post(path, body) {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json().catch(() => ({}));
   if (!res.ok || data.ok === false) throw new Error(data.error || `Request failed (${res.status})`);
   return data;
 }
@@ -39,25 +59,88 @@ const fmtDate = d => (d ? new Date(d).toLocaleDateString('en-IN', { dateStyle: '
 
 /* ------------------------------------------------------------- sign in/out */
 
+const loginError = $('[data-login-error]');
+const showLoginError = message => {
+  loginError.textContent = message;
+  loginError.hidden = !message;
+};
+
+function showStep(step) {
+  $('[data-email-form]').hidden = step !== 'email';
+  $('[data-code-form]').hidden = step !== 'code';
+  $('[data-login-form]').hidden = step !== 'key';
+  $('[data-toggle-key]').textContent = step === 'key' ? 'Sign in with an email code instead' : 'Sign in with the admin key instead';
+  showLoginError('');
+  const focus = { email: '#adminEmail', code: '#adminCode', key: '#adminKey' }[step];
+  setTimeout(() => $(focus)?.focus(), 0);
+}
+
 function signOut() {
+  if (adminSession) post('/api/admin-auth/logout', {}).catch(() => {});
+  adminSession = '';
   adminKey = '';
+  sessionStorage.removeItem(SESSION_STORE);
   sessionStorage.removeItem(KEY_STORE);
   $('[data-app]').hidden = true;
   $('[data-login-screen]').hidden = false;
+  showStep('email');
 }
+
+let pendingEmail = '';
+
+$('[data-email-form]').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = event.target.querySelector('button');
+  button.disabled = true;
+  showLoginError('');
+  try {
+    pendingEmail = event.target.email.value.trim();
+    const { message } = await post('/api/admin-auth/request', { email: pendingEmail });
+    showStep('code');
+    $('[data-code-sent]').textContent = `${message} Check ${pendingEmail}, including the spam folder.`;
+  } catch (error) {
+    showLoginError(error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$('[data-code-form]').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = event.target.querySelector('button[type="submit"]');
+  button.disabled = true;
+  showLoginError('');
+  try {
+    const { token } = await post('/api/admin-auth/verify', { email: pendingEmail, code: event.target.code.value });
+    adminSession = token;
+    adminKey = '';
+    sessionStorage.setItem(SESSION_STORE, token);
+    event.target.reset();
+    start();
+  } catch (error) {
+    showLoginError(error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$('[data-change-email]').addEventListener('click', () => showStep('email'));
+
+$('[data-toggle-key]').addEventListener('click', () =>
+  showStep($('[data-login-form]').hidden ? 'key' : 'email')
+);
 
 $('[data-login-form]').addEventListener('submit', async event => {
   event.preventDefault();
-  const err = $('[data-login-error]');
-  err.hidden = true;
+  showLoginError('');
+  adminSession = '';
   adminKey = event.target.key.value.trim();
   try {
     await admin('/stats');
     sessionStorage.setItem(KEY_STORE, adminKey);
     start();
   } catch {
-    err.textContent = 'That password is not correct.';
-    err.hidden = false;
+    showLoginError('That admin key is not correct.');
     adminKey = '';
   }
 });
@@ -578,4 +661,5 @@ sf.addEventListener('submit', async e => {
 
 /* ------------------------------------------------------------------ boot */
 
-if (adminKey) start().catch(() => signOut());
+if (adminSession || adminKey) start().catch(() => signOut());
+else showStep('email');

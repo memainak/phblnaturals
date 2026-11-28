@@ -69,6 +69,12 @@ export const config = {
   sessionSecret: process.env.SESSION_SECRET || '',
   adminKey: process.env.ADMIN_KEY || '',
 
+  // Addresses that can sign in to the admin panel with an emailed code.
+  adminEmails: (process.env.ADMIN_EMAILS || 'phblnaturals@gmail.com')
+    .split(',')
+    .map(s => s.trim().toLowerCase())
+    .filter(Boolean),
+
   razorpay: {
     keyId: optional(process.env.RAZORPAY_KEY_ID),
     keySecret: optional(process.env.RAZORPAY_KEY_SECRET),

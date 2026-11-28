@@ -10,17 +10,44 @@
 
 <!-- Sign in -->
 <main class="admin-login" data-login-screen>
-  <form class="panel form" data-login-form>
+  <div class="panel form login-card">
     <img src="/assets/phbl_name.png" alt="PHBL Naturals" width="150" height="44">
     <h1>Admin sign in</h1>
-    <div class="field">
-      <label for="adminKey">Admin password</label>
-      <input id="adminKey" name="key" type="password" required autocomplete="current-password">
-      <span class="hint">This is the ADMIN_KEY set in the Vercel project.</span>
-    </div>
+
+    <!-- Step 1: email -->
+    <form class="form" data-email-form>
+      <div class="field">
+        <label for="adminEmail">Admin email</label>
+        <input id="adminEmail" name="email" type="email" required autocomplete="email" placeholder="you@example.com">
+        <span class="hint">We’ll email you a 6-digit sign-in code.</span>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit">Email me a code</button>
+    </form>
+
+    <!-- Step 2: code -->
+    <form class="form" data-code-form hidden>
+      <p class="notice notice-ok" data-code-sent></p>
+      <div class="field">
+        <label for="adminCode">Sign-in code</label>
+        <input id="adminCode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="6-digit code">
+      </div>
+      <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+      <button class="btn btn-ghost btn-block" type="button" data-change-email>Use a different email</button>
+    </form>
+
+    <!-- Backup: admin key -->
+    <form class="form" data-login-form hidden>
+      <div class="field">
+        <label for="adminKey">Admin key</label>
+        <input id="adminKey" name="key" type="password" required autocomplete="current-password">
+        <span class="hint">The ADMIN_KEY set in the Vercel project.</span>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit">Sign in with key</button>
+    </form>
+
     <p class="notice notice-error" data-login-error hidden></p>
-    <button class="btn btn-primary btn-block" type="submit">Sign in</button>
-  </form>
+    <button class="link login-switch" type="button" data-toggle-key>Sign in with the admin key instead</button>
+  </div>
 </main>
 
 <!-- App -->

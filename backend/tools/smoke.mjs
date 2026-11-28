@@ -96,7 +96,11 @@ const child = spawn(process.execPath, ['server.js'], {
     POSTGRES_URL: '',
     // Ignored when SMOKE_DATABASE_URL is set; otherwise PGlite lives here.
     PHBL_DATA_DIR: SCRATCH,
-    FRONTEND_DIR: path.join(ROOT, '..', 'dist')
+    FRONTEND_DIR: path.join(ROOT, '..', 'dist'),
+    MAIL_TRANSPORT: 'file',
+    ADMIN_EMAILS: 'admin@example.com',
+    RESEND_API_KEY: '',
+    SMTP_HOST: ''
   },
   stdio: ['ignore', 'pipe', 'pipe']
 });
@@ -429,6 +433,39 @@ try {
 
   ok('GET /api/admin/customers', (await call('/api/admin/customers', admin)).data.customers.length >= 1);
   ok('GET /api/admin/messages', (await call('/api/admin/messages', admin)).data.messages.length === 1);
+
+  console.log('\nadmin sign-in by email code');
+  const mailLog = path.join(SCRATCH, 'mail.log');
+  const mails = () => (fs.existsSync(mailLog) ? fs.readFileSync(mailLog, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) : []);
+
+  const stranger = await call('/api/admin-auth/request', { method: 'POST', body: { email: 'stranger@example.com' } });
+  ok('a non-admin email gets the same reply', stranger.status === 200 && /If that address belongs to an admin/.test(stranger.data.message));
+  ok('no code is emailed to a non-admin', !mails().some(m => m.to === 'stranger@example.com'));
+
+  const asked = await call('/api/admin-auth/request', { method: 'POST', body: { email: 'Admin@Example.com' } });
+  const sent = mails().filter(m => m.to === 'admin@example.com');
+  const code = sent.at(-1)?.text.match(/\b(\d{6})\b/)?.[1];
+  ok('an admin email is sent a 6-digit code', asked.status === 200 && Boolean(code));
+  ok('asking again within a minute is refused',
+    (await call('/api/admin-auth/request', { method: 'POST', body: { email: 'admin@example.com' } })).status === 429);
+
+  const wrongCode = code === '000000' ? '111111' : '000000';
+  ok('a wrong code is rejected',
+    (await call('/api/admin-auth/verify', { method: 'POST', body: { email: 'admin@example.com', code: wrongCode } })).status === 401);
+  const verified = await call('/api/admin-auth/verify', { method: 'POST', body: { email: 'admin@example.com', code } });
+  const sessionToken = verified.data.token;
+  ok('the right code signs in', verified.status === 200 && typeof sessionToken === 'string' && sessionToken.length > 20);
+  ok('a code works only once',
+    (await call('/api/admin-auth/verify', { method: 'POST', body: { email: 'admin@example.com', code } })).status === 401);
+
+  const viaSession = await call('/api/admin/stats', { headers: { 'X-Admin-Session': sessionToken } });
+  ok('the session opens the admin API', viaSession.status === 200 && viaSession.data.stats);
+  ok('a made-up session is refused',
+    (await call('/api/admin/stats', { headers: { 'X-Admin-Session': 'not-a-real-session-token' } })).status === 401);
+  await call('/api/admin-auth/logout', { method: 'POST', body: {}, headers: { 'X-Admin-Session': sessionToken } });
+  ok('signing out ends the session',
+    (await call('/api/admin/stats', { headers: { 'X-Admin-Session': sessionToken } })).status === 401);
+  ok('the admin key still works as a backup', (await call('/api/admin/stats', admin)).status === 200);
 
   console.log('\nmisc');
   ok('an unknown API route is a 404', (await call('/api/nope')).status === 404);
