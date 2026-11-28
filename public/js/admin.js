@@ -7,7 +7,10 @@
  * (X-Admin-Key). Both live in sessionStorage, so closing the tab signs out.
  */
 import { $, $$, esc, img, money, toast } from './core.js';
-import { friendlyError, sendPasswordReset, signInWithPassword } from './admin-firebase.js';
+import {
+  applyEmailVerification, checkPasswordReset, completePasswordReset, emailAction,
+  friendlyError, sendPasswordReset, signInWithPassword
+} from './admin-firebase.js';
 
 const SESSION_STORE = 'phbl_admin_session';
 const KEY_STORE = 'phbl_admin_key';
@@ -76,6 +79,7 @@ const showLoginOk = message => {
 function showStep(step) {
   $('[data-password-form]').hidden = step !== 'password';
   $('[data-login-form]').hidden = step !== 'key';
+  $('[data-reset-form]').hidden = step !== 'reset';
   $('[data-toggle-key]').textContent =
     step === 'key' ? 'Sign in with email and password instead' : 'Sign in with the admin key instead';
   showLoginError('');
@@ -151,6 +155,59 @@ $('[data-login-form]').addEventListener('submit', async event => {
     adminKey = '';
   }
 });
+
+let resetCode = '';
+
+$('[data-reset-form]').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.target;
+  if (form.password.value !== form.password2.value) {
+    showLoginError('The two passwords do not match.');
+    return;
+  }
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    await completePasswordReset(resetCode, form.password.value);
+    const email = $('[data-reset-for]').dataset.email || '';
+    form.reset();
+    showStep('password');
+    $('#adminEmail').value = email;
+    showLoginOk('Password changed. Sign in with your new password.');
+    $('#adminPassword').focus();
+  } catch (error) {
+    showLoginError(friendlyError(error));
+  } finally {
+    button.disabled = false;
+  }
+});
+
+/** Handles a verification or password-reset link from a Firebase email. */
+async function handleEmailAction({ mode, oobCode }) {
+  history.replaceState(null, '', '/admin');
+  if (mode === 'verifyEmail') {
+    showStep('password');
+    try {
+      await applyEmailVerification(oobCode);
+      showLoginOk('Email verified. Sign in with your email and password.');
+    } catch (error) {
+      showLoginError(friendlyError(error));
+    }
+    return;
+  }
+  // resetPassword
+  try {
+    const email = await checkPasswordReset(oobCode);
+    resetCode = oobCode;
+    showStep('reset');
+    $('[data-reset-for]').textContent = `Choose a new password for ${email}.`;
+    $('[data-reset-for]').dataset.email = email;
+    setTimeout(() => $('#newPassword').focus(), 0);
+  } catch (error) {
+    showStep('password');
+    showLoginError(friendlyError(error));
+  }
+}
 
 $('[data-signout]').addEventListener('click', signOut);
 
@@ -668,5 +725,7 @@ sf.addEventListener('submit', async e => {
 
 /* ------------------------------------------------------------------ boot */
 
-if (adminSession || adminKey) start().catch(() => signOut());
+const action = emailAction();
+if (action) handleEmailAction(action);
+else if (adminSession || adminKey) start().catch(() => signOut());
 else showStep('password');

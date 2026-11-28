@@ -28,6 +28,21 @@
       <button class="link login-switch" type="button" data-forgot>Forgot password?</button>
     </form>
 
+    <!-- New password, from a reset email -->
+    <form class="form" data-reset-form hidden>
+      <p class="card-size" data-reset-for></p>
+      <div class="field">
+        <label for="newPassword">New password</label>
+        <input id="newPassword" name="password" type="password" required minlength="8" autocomplete="new-password">
+        <span class="hint">At least 8 characters.</span>
+      </div>
+      <div class="field">
+        <label for="newPassword2">Repeat new password</label>
+        <input id="newPassword2" name="password2" type="password" required minlength="8" autocomplete="new-password">
+      </div>
+      <button class="btn btn-primary btn-block" type="submit">Set new password</button>
+    </form>
+
     <!-- Backup: admin key -->
     <form class="form" data-login-form hidden>
       <div class="field">

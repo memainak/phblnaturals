@@ -39,6 +39,9 @@ const MESSAGES = {
   'auth/user-disabled': 'This admin account has been disabled in Firebase.',
   'auth/too-many-requests': 'Too many attempts, or a verification email was sent very recently. Wait a few minutes and try again.',
   'auth/operation-not-allowed': 'Email/Password sign-in is not switched on in Firebase yet (Authentication → Sign-in method → Email/Password).',
+  'auth/invalid-action-code': 'This link has already been used or has expired. Sign in again to get a new one.',
+  'auth/expired-action-code': 'This link has expired. Sign in again, or use “Forgot password?”, to get a new one.',
+  'auth/weak-password': 'Choose a password of at least 8 characters.',
   'auth/network-request-failed': 'Could not reach Google. Check your internet connection and try again.'
 };
 
@@ -77,4 +80,34 @@ export async function sendPasswordReset(email) {
     // Do not reveal whether an account exists.
     if (error?.code !== 'auth/user-not-found') throw error;
   }
+}
+
+/* ------------------------------------------------- email action links */
+
+/**
+ * Firebase's verification and password-reset emails are pointed at /admin
+ * (Authentication → Templates → Customize action URL), so the links are
+ * handled here with this site's API key instead of Google's hosted page.
+ */
+export function emailAction() {
+  const p = new URLSearchParams(location.search);
+  const mode = p.get('mode');
+  const oobCode = p.get('oobCode');
+  return oobCode && (mode === 'verifyEmail' || mode === 'resetPassword') ? { mode, oobCode } : null;
+}
+
+export async function applyEmailVerification(oobCode) {
+  const { auth, instance } = await firebase();
+  await auth.applyActionCode(instance, oobCode);
+}
+
+/** Checks a reset link and returns the email it belongs to. */
+export async function checkPasswordReset(oobCode) {
+  const { auth, instance } = await firebase();
+  return auth.verifyPasswordResetCode(instance, oobCode);
+}
+
+export async function completePasswordReset(oobCode, newPassword) {
+  const { auth, instance } = await firebase();
+  await auth.confirmPasswordReset(instance, oobCode, newPassword);
 }
