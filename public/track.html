@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- @head -->
+  <title>Track your order | Dr. Trinath's PHBL Naturals</title>
+  <meta name="description" content="Check the status of your PHBL Naturals order.">
+</head>
+<body>
+<!-- @header -->
+
+<main id="main" class="container">
+  <div class="page-head narrow" style="padding-bottom:32px">
+    <p class="crumbs"><a href="/">Home</a> / Track order</p>
+    <h1 data-heading>Track your order</h1>
+    <p data-sub>Enter the order number from your confirmation and the mobile number you used.</p>
+  </div>
+
+  <div class="narrow">
+    <p class="notice notice-ok" data-placed hidden></p>
+    <p class="notice notice-error" data-error hidden></p>
+
+    <form class="panel form" data-form style="margin-top:16px">
+      <div class="field-row">
+        <div class="field">
+          <label for="orderId">Order number</label>
+          <input id="orderId" name="id" required placeholder="PHBL-XXXXXXXX" autocapitalize="characters">
+        </div>
+        <div class="field">
+          <label for="trackPhone">Mobile number</label>
+          <input id="trackPhone" name="phone" type="tel" inputmode="numeric" required>
+        </div>
+      </div>
+      <button class="btn btn-primary" type="submit">Find my order</button>
+    </form>
+
+    <div data-result style="margin-top:24px"></div>
+  </div>
+</main>
+
+<!-- @footer -->
+<script type="module" src="/js/track.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- @head -->
+  <title>{{title}} | {{brand}}</title>
+  <meta name="description" content="{{description}}">
+</head>
+<body>
+<!-- @header -->
+<main id="main" class="legal">
+  <p class="crumbs"><a href="/">Home</a> / {{title}}</p>
+  <p class="eyebrow">Legal</p>
+  <h1>{{title}}</h1>
+  <p class="updated">Last updated: {{updated}}</p>
+  <article class="legal-body">
+{{body}}
+  </article>
+</main>
+<!-- @footer -->
+<script type="module">import { initPage } from '/js/core.js'; initPage();</script>
+</body>
+</html>

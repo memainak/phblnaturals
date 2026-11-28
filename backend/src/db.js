@@ -267,9 +267,37 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 `;
 
+/**
+ * Additive changes made after the first schema. Each statement is idempotent,
+ * so it is safe on a fresh database and on one that already holds orders.
+ */
+const MIGRATIONS = `
+ALTER TABLE products ADD COLUMN IF NOT EXISTS concern TEXT NOT NULL DEFAULT '';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS tags    TEXT NOT NULL DEFAULT '';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS gallery TEXT NOT NULL DEFAULT '';
+
+-- Product photos uploaded from the admin panel. Stored in Postgres so the shop
+-- needs no separate file-storage account; served from /media/<id>.
+CREATE TABLE IF NOT EXISTS images (
+  id          TEXT        PRIMARY KEY,
+  mime        TEXT        NOT NULL,
+  bytes       BYTEA       NOT NULL,
+  size        INTEGER     NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Editable site content and shop rules (banner text, shipping, contacts...).
+CREATE TABLE IF NOT EXISTS settings (
+  key         TEXT        PRIMARY KEY,
+  value       JSONB       NOT NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+`;
+
 export async function initDb() {
   await connect();
   await exec(SCHEMA);
+  await exec(MIGRATIONS);
   return driver.kind;
 }
 
@@ -282,6 +310,6 @@ export async function cleanupExpiredSessions() {
 export async function dropAll() {
   await exec(`
     DROP TABLE IF EXISTS order_items, orders, carts, sessions, users,
-                         products, newsletter, messages CASCADE
+                         products, newsletter, messages, images, settings CASCADE
   `);
 }

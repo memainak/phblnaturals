@@ -5,8 +5,8 @@
   "type": "module",
   "description": "PHBL Naturals storefront: static site on Vercel, Express API on a Vercel Function, Supabase Postgres for data.",
   "scripts": {
-    "build": "node scripts/build-static.mjs",
-    "dev": "npm --prefix backend run dev",
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && npm --prefix backend run dev",
     "smoke": "npm --prefix backend run smoke",
     "race": "npm --prefix backend run race"
   },

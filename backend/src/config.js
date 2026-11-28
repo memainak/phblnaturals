@@ -45,10 +45,7 @@ export const config = {
   env: process.env.NODE_ENV || 'development',
   port: num(process.env.PORT, 4000),
 
-  frontendDir: resolveFromRoot(
-    process.env.FRONTEND_DIR,
-    '../frontend/phbl_naturals_website'
-  ),
+  frontendDir: resolveFromRoot(process.env.FRONTEND_DIR, '../dist'),
   // PHBL_DATA_DIR lets the test harness point at a scratch directory.
   dataDir: resolveFromRoot(process.env.PHBL_DATA_DIR, 'data'),
 

@@ -14,7 +14,8 @@ const SORTS = {
   featured: (a, b) => a.sortOrder - b.sortOrder || a.id - b.id,
   low: (a, b) => a.price - b.price,
   high: (a, b) => b.price - a.price,
-  name: (a, b) => a.name.localeCompare(b.name)
+  name: (a, b) => a.name.localeCompare(b.name),
+  new: (a, b) => b.id - a.id
 };
 
 /** GET /api/products?category=Hair Care&q=oil&sort=low&limit=50 */
@@ -23,15 +24,19 @@ productsRouter.get('/', async (req, res) => {
   const q = str(req.query.q ?? req.query.search, 80).toLowerCase();
   const sort = SORTS[str(req.query.sort, 20)] ? str(req.query.sort, 20) : 'featured';
   const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 200);
+  const tag = str(req.query.tag, 30).toLowerCase();
+  const concern = str(req.query.concern, 40).toLowerCase();
 
   let items = await listProducts();
 
   if (category && category.toLowerCase() !== 'all') {
     items = items.filter(p => p.category.toLowerCase() === category.toLowerCase());
   }
+  if (tag) items = items.filter(p => p.tags.includes(tag));
+  if (concern) items = items.filter(p => p.concern === concern);
   if (q) {
     items = items.filter(p =>
-      `${p.name} ${p.category} ${p.desc}`.toLowerCase().includes(q)
+      `${p.name} ${p.category} ${p.desc} ${p.concern} ${p.tags.join(' ')}`.toLowerCase().includes(q)
     );
   }
 

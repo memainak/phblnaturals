@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- @head -->
+  <title>Shop all products | Dr. Trinath's PHBL Naturals</title>
+  <meta name="description" content="Browse PHBL Naturals skin care, hair care, body care and combos.">
+</head>
+<body>
+<!-- @header -->
+
+<main id="main" class="container">
+  <div class="page-head">
+    <p class="crumbs"><a href="/">Home</a> / <span data-crumb>Shop</span></p>
+    <h1 data-title>All products</h1>
+    <p data-subtitle>Natural skin, hair and body care.</p>
+  </div>
+
+  <div class="shop-layout">
+    <aside class="filters" aria-label="Filters">
+      <form class="search-form" data-search>
+        <label class="visually-hidden" for="shopQuery">Search products</label>
+        <input id="shopQuery" name="q" type="search" placeholder="Search">
+      </form>
+      <div class="filter-group">
+        <h3>Category</h3>
+        <div class="chips" data-filter="category"></div>
+      </div>
+      <div class="filter-group">
+        <h3>Concern</h3>
+        <div class="chips" data-filter="concern"></div>
+      </div>
+      <div class="filter-group">
+        <h3>Collections</h3>
+        <div class="chips" data-filter="tag"></div>
+      </div>
+    </aside>
+
+    <section aria-live="polite">
+      <div class="toolbar">
+        <p data-count>Loading products…</p>
+        <label>
+          <span class="visually-hidden">Sort by</span>
+          <select class="input-sm" data-sort>
+            <option value="featured">Featured</option>
+            <option value="new">Newest</option>
+            <option value="low">Price: low to high</option>
+            <option value="high">Price: high to low</option>
+            <option value="name">Name A–Z</option>
+          </select>
+        </label>
+      </div>
+      <div class="product-grid" data-grid></div>
+    </section>
+  </div>
+</main>
+
+<!-- @footer -->
+<script type="module" src="/js/shop.js"></script>
+</body>
+</html>

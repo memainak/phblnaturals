@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import { ROOT, config, razorpayEnabled, usingManagedPostgres } from './config.js';
-import { cleanupExpiredSessions, dbKind, initDb } from './db.js';
+import { config, razorpayEnabled, usingManagedPostgres } from './config.js';
+import { cleanupExpiredSessions, dbKind, initDb, one } from './db.js';
 import {
   attachUser,
   cors,
@@ -19,12 +19,13 @@ import { ordersRouter } from './routes/orders.js';
 import { paymentsRouter, razorpayWebhook } from './routes/payments.js';
 import { productsRouter } from './routes/products.js';
 import { seedProducts } from './seed.js';
-
-const BRIDGE = '/storefront-api.js';
+import { getSettings } from './settings.js';
 
 /**
- * One-time startup: connect, create the schema, seed the catalogue. On a
- * serverless host this runs once per cold start, so it is memoised.
+ * One-time startup: connect, apply the schema, seed the catalogue. On a
+ * serverless host this runs once per cold start, so it is memoised. A failure
+ * is not memoised: the next request tries again, so a brief database outage
+ * does not leave the instance broken until it is recycled.
  */
 let ready = null;
 
@@ -34,7 +35,10 @@ export function bootstrap() {
     await seedProducts();
     await cleanupExpiredSessions();
     return dbKind();
-  })();
+  })().catch(error => {
+    ready = null;
+    throw error;
+  });
   return ready;
 }
 
@@ -46,31 +50,45 @@ export function createApp({ serveFrontend = true } = {}) {
   app.use(securityHeaders);
   app.use(cors);
 
-  // The webhook must see the exact bytes Razorpay signed, so it is mounted
-  // with a raw body parser ahead of express.json().
-  app.post(
-    '/api/payments/razorpay/webhook',
-    express.raw({ type: '*/*', limit: '256kb' }),
-    razorpayWebhook
-  );
-
-  app.use(express.json({ limit: '128kb' }));
-  app.use(express.urlencoded({ extended: false, limit: '128kb' }));
-  app.use(parseCookies);
-
-  // Every request waits for the schema to exist before touching the database.
-  app.use(async (_req, _res, next) => {
+  // Every database-backed request waits for the schema to exist.
+  const needsDb = async (_req, _res, next) => {
     try {
       await bootstrap();
       next();
     } catch (error) {
       next(error);
     }
+  };
+
+  // The webhook must see the exact bytes Razorpay signed, so it is mounted
+  // with a raw body parser ahead of express.json().
+  app.post(
+    '/api/payments/razorpay/webhook',
+    express.raw({ type: '*/*', limit: '256kb' }),
+    needsDb,
+    razorpayWebhook
+  );
+
+  app.use(express.json({ limit: '256kb' }));
+  app.use(express.urlencoded({ extended: false, limit: '128kb' }));
+  app.use(parseCookies);
+
+  /* --------------------------------------------------------------- media */
+
+  // Product photos uploaded from the admin panel. The id is random and an
+  // upload is never changed in place, so browsers and the CDN may cache it
+  // for a year.
+  app.get('/media/:id', needsDb, async (req, res, next) => {
+    if (!/^[a-f0-9]{24}$/.test(req.params.id)) return next();
+    const row = await one('SELECT mime, bytes FROM images WHERE id = $1', [req.params.id]);
+    if (!row) return res.status(404).type('text').send('Image not found');
+    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    res.type(row.mime).send(Buffer.from(row.bytes));
   });
 
-  app.use(attachUser);
-
   /* ----------------------------------------------------------------- api */
+
+  app.use('/api', needsDb, attachUser);
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -83,13 +101,23 @@ export function createApp({ serveFrontend = true } = {}) {
     });
   });
 
-  app.get('/api/config', (req, res) => {
+  // Public site content and shop rules, for every page of the storefront.
+  app.get('/api/settings', async (_req, res) => {
+    res.json({ ok: true, settings: await getSettings() });
+  });
+
+  app.get('/api/config', async (req, res) => {
+    const s = await getSettings();
     res.json({
       ok: true,
       currency: 'INR',
-      pricing: config.pricing,
+      pricing: {
+        freeShippingOver: s.freeShippingOver,
+        shippingFlat: s.shippingFlat,
+        codFee: s.codFee
+      },
       payments: {
-        cod: true,
+        cod: s.codEnabled,
         razorpay: razorpayEnabled,
         razorpayKeyId: razorpayEnabled ? config.razorpay.keyId : null
       },
@@ -110,47 +138,24 @@ export function createApp({ serveFrontend = true } = {}) {
 
   /* ------------------------------------------------------------ frontend */
 
-  const publicDir = path.join(ROOT, 'public');
-  app.use(express.static(publicDir, { extensions: ['html'], maxAge: '1h' }));
-
+  // Locally (and in the tests) the built site in dist/ is served from here.
+  // On Vercel the CDN serves it and this function only answers /api and /media.
   const indexPath = path.join(config.frontendDir, 'index.html');
-  const frontendExists = serveFrontend && fs.existsSync(indexPath);
 
-  if (frontendExists) {
-    /**
-     * The storefront folder is read-only, so instead of editing index.html we
-     * serve it with one extra script tag that wires the page up to this API.
-     */
-    let cached = { mtimeMs: 0, html: '' };
-
-    const renderIndex = () => {
-      const { mtimeMs } = fs.statSync(indexPath);
-      if (mtimeMs !== cached.mtimeMs) {
-        const raw = fs.readFileSync(indexPath, 'utf8');
-        cached = {
-          mtimeMs,
-          html: raw.includes(BRIDGE)
-            ? raw
-            : raw.replace(/<\/body>/i, `  <script src="${BRIDGE}" defer></script>\n</body>`)
-        };
-      }
-      return cached.html;
-    };
-
-    const sendIndex = (_req, res) => {
-      res.set('Cache-Control', 'no-cache').type('html').send(renderIndex());
-    };
-
-    app.get('/', sendIndex);
-    app.get('/index.html', sendIndex);
-    app.use(express.static(config.frontendDir, { index: false, maxAge: '1h' }));
-    app.get(/^\/(?!api\/).*/, sendIndex);
+  if (serveFrontend && fs.existsSync(indexPath)) {
+    app.get('/admin', (_req, res) => res.sendFile(path.join(config.frontendDir, 'admin.html')));
+    app.use(express.static(config.frontendDir, { extensions: ['html'], maxAge: '5m' }));
+    app.use((req, res) => {
+      const notFound = path.join(config.frontendDir, '404.html');
+      if (fs.existsSync(notFound)) return res.status(404).sendFile(notFound);
+      return res.status(404).type('text').send('Not found');
+    });
   } else if (serveFrontend) {
     app.get('/', (_req, res) => {
       res.type('html').send(
         `<h1>PHBL Naturals API</h1>
-         <p>The API is running on ${dbKind() ?? 'an unconnected database'}. The storefront was not
-         found at <code>${config.frontendDir}</code> — set <code>FRONTEND_DIR</code>.</p>
+         <p>The site has not been built. Run <code>npm run build</code> in the project root,
+         or set <code>FRONTEND_DIR</code>.</p>
          <p><a href="/api/health">/api/health</a> · <a href="/api/products">/api/products</a></p>`
       );
     });

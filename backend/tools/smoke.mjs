@@ -5,7 +5,7 @@
  *
  *   npm run smoke
  */
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -80,6 +80,8 @@ async function waitForServer(child) {
   throw new Error('server did not start within 12s');
 }
 
+execFileSync(process.execPath, [path.join(ROOT, '..', 'scripts', 'build.mjs')], { stdio: 'ignore' });
+
 const child = spawn(process.execPath, ['server.js'], {
   cwd: ROOT,
   env: {
@@ -93,7 +95,8 @@ const child = spawn(process.execPath, ['server.js'], {
     DATABASE_URL: SMOKE_DATABASE_URL,
     POSTGRES_URL: '',
     // Ignored when SMOKE_DATABASE_URL is set; otherwise PGlite lives here.
-    PHBL_DATA_DIR: SCRATCH
+    PHBL_DATA_DIR: SCRATCH,
+    FRONTEND_DIR: path.join(ROOT, '..', 'dist')
   },
   stdio: ['ignore', 'pipe', 'pipe']
 });
@@ -155,9 +158,10 @@ try {
 
   const bigQuote = await call('/api/products/quote', {
     method: 'POST',
-    body: { items: [{ productId: 16, qty: 1 }], paymentMethod: 'cod' }
+    body: { items: [{ productId: 16, qty: 2 }], paymentMethod: 'cod' }
   });
-  ok('basket over the threshold ships free', bigQuote.data.quote.shipping === 0);
+  ok('basket over the threshold ships free',
+    bigQuote.data.quote.subtotal >= 999 && bigQuote.data.quote.shipping === 0);
   ok('cash on delivery adds its fee', bigQuote.data.quote.codFee > 0);
 
   const tampered = await call('/api/products/quote', {
@@ -343,22 +347,102 @@ try {
   const stocked = await call('/api/admin/products/1', { ...admin, method: 'PATCH', body: { stock: 7 } });
   ok('PATCH /api/admin/products/:id updates stock', stocked.data.product.stock === 7);
 
-  const deactivated = await call('/api/admin/products/16', { ...admin, method: 'DELETE' });
-  ok('DELETE /api/admin/products/:id deactivates rather than deletes', deactivated.data.product.active === false);
-  ok('a deactivated product leaves the storefront',
-    (await call('/api/products')).data.products.length === 15);
+  const hidden = await call('/api/admin/products/15', { ...admin, method: 'PATCH', body: { active: false } });
+  ok('a product can be hidden', hidden.data.product.active === false);
+  ok('a hidden product leaves the storefront',
+    !(await call('/api/products')).data.products.some(p => p.id === 15));
+
+  console.log('\nadmin: products, images, settings');
+  const created = await call('/api/admin/products', {
+    ...admin,
+    method: 'POST',
+    body: {
+      name: 'Smoke Neem Soap', category: 'Body Care', price: 149, oldPrice: 199, size: '75 g', stock: 12,
+      tags: ['new', 'Combo'], concern: 'Freshness', desc: 'A test product.'
+    }
+  });
+  ok('POST /api/admin/products adds a product', created.status === 201 && created.data.product.name === 'Smoke Neem Soap');
+  const newId = created.data.product?.id;
+  ok('tags and concern are normalised', created.data.product?.tags.join() === 'new,combo' && created.data.product?.concern === 'freshness');
+  ok('a new product appears on the storefront',
+    (await call('/api/products?tag=new')).data.products.some(p => p.id === newId));
+  ok('a duplicate web address is rejected',
+    (await call('/api/admin/products', { ...admin, method: 'POST', body: { name: 'Smoke Neem Soap', size: '75 g', category: 'Body Care', price: 1 } })).status === 400);
+  ok('a product needs a price',
+    (await call('/api/admin/products', { ...admin, method: 'POST', body: { name: 'No price', category: 'Body Care' } })).status === 400);
+  ok('a bad image link is rejected',
+    (await call(`/api/admin/products/${newId}`, { ...admin, method: 'PATCH', body: { image: 'javascript:alert(1)' } })).status === 400);
+
+  // Smallest valid PNG: 1x1 transparent pixel.
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    'base64'
+  );
+  const uploadRes = await fetch(`${BASE}/api/admin/images`, {
+    method: 'POST',
+    headers: { 'X-Admin-Key': ADMIN_KEY, 'Content-Type': 'image/png' },
+    body: png
+  });
+  const upload = await uploadRes.json();
+  ok('an image can be uploaded', uploadRes.status === 201 && /^\/media\/[a-f0-9]{24}$/.test(upload.url));
+  const media = await fetch(`${BASE}${upload.url}`);
+  const mediaBytes = Buffer.from(await media.arrayBuffer());
+  ok('an uploaded image is served back unchanged',
+    media.ok && media.headers.get('content-type') === 'image/png' && mediaBytes.equals(png));
+  ok('uploaded images are cacheable', /immutable/.test(media.headers.get('cache-control') || ''));
+  const fakeRes = await fetch(`${BASE}/api/admin/images`, {
+    method: 'POST',
+    headers: { 'X-Admin-Key': ADMIN_KEY, 'Content-Type': 'image/png' },
+    body: Buffer.from('this is not really a png file at all')
+  });
+  ok('a file pretending to be an image is rejected', fakeRes.status === 400);
+  const noKey = await fetch(`${BASE}/api/admin/images`, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: png });
+  ok('uploads need the admin key', noKey.status === 401);
+
+  const withPhoto = await call(`/api/admin/products/${newId}`, {
+    ...admin, method: 'PATCH', body: { image: upload.url, gallery: ['./assets/olive_oil.png'] }
+  });
+  ok('a product can use uploaded photos',
+    withPhoto.data.product?.image === upload.url && withPhoto.data.product?.gallery[0] === './assets/olive_oil.png');
+
+  const deleted = await call(`/api/admin/products/${newId}`, { ...admin, method: 'DELETE' });
+  ok('DELETE /api/admin/products/:id deletes the product', deleted.data.deleted === newId);
+  ok('a deleted product is gone', (await call(`/api/products/${newId}`)).status === 404);
+  ok('deleting a seeded product works', (await call('/api/admin/products/16', { ...admin, method: 'DELETE' })).data.deleted === 16);
+
+  const publicSettings = await call('/api/settings');
+  ok('GET /api/settings is public and complete',
+    publicSettings.data.settings?.heroTitle && Array.isArray(publicSettings.data.settings?.concerns));
+  ok('settings need the admin key to change',
+    (await call('/api/admin/settings', { method: 'PUT', body: { heroTitle: 'x' } })).status === 401);
+  ok('invalid settings are rejected',
+    (await call('/api/admin/settings', { ...admin, method: 'PUT', body: { shippingFlat: -5 } })).status === 400);
+  const saved = await call('/api/admin/settings', {
+    ...admin, method: 'PUT', body: { heroTitle: 'Smoke hero', shippingFlat: 75, freeShippingOver: 5000 }
+  });
+  ok('PUT /api/admin/settings saves', saved.data.settings?.heroTitle === 'Smoke hero');
+  const priced = await call('/api/products/quote', { method: 'POST', body: { items: [{ productId: 2, qty: 1 }] } });
+  ok('the shipping charge follows the settings', priced.data.quote?.shipping === 75);
+  await call('/api/admin/settings', { ...admin, method: 'PUT', body: { codEnabled: false } });
+  ok('cash on delivery can be switched off',
+    (await call('/api/products/quote', { method: 'POST', body: { items: [{ productId: 2, qty: 1 }], paymentMethod: 'cod' } })).status === 400);
 
   ok('GET /api/admin/customers', (await call('/api/admin/customers', admin)).data.customers.length >= 1);
   ok('GET /api/admin/messages', (await call('/api/admin/messages', admin)).data.messages.length === 1);
 
   console.log('\nmisc');
   ok('an unknown API route is a 404', (await call('/api/nope')).status === 404);
-  const bridge = await fetch(`${BASE}/storefront-api.js`);
-  ok('the storefront bridge is served', bridge.ok && (await bridge.text()).includes('PHBL'));
   const page = await fetch(BASE);
   const html = await page.text();
-  ok('index.html is served with the bridge injected',
-    page.ok && html.includes('storefront-api.js') && html.includes('PHBL'));
+  ok('the home page is served with its header and footer',
+    page.ok && html.includes('class="site-header"') && html.includes('Ad-Venture') && !html.includes('<!-- @'));
+  for (const p of ['/shop.html', '/product.html', '/checkout.html', '/track.html', '/account.html', '/refund-policy.html']) {
+    ok(`${p} is served`, (await fetch(`${BASE}${p}`)).ok);
+  }
+  const adminPage = await fetch(`${BASE}/admin`);
+  ok('/admin opens the admin panel', adminPage.ok && (await adminPage.text()).includes('Admin sign in'));
+  ok('the storefront script is served', (await fetch(`${BASE}/js/core.js`)).ok);
+  ok('an unknown page is a 404', (await fetch(`${BASE}/no-such-page`)).status === 404);
 } catch (error) {
   failures.push(`harness error: ${error.message}`);
   console.error('\nharness error:', error);

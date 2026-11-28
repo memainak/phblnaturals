@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- @head -->
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin | PHBL Naturals</title>
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="admin">
+
+<!-- Sign in -->
+<main class="admin-login" data-login-screen>
+  <form class="panel form" data-login-form>
+    <img src="/assets/phbl_name.png" alt="PHBL Naturals" width="150" height="44">
+    <h1>Admin sign in</h1>
+    <div class="field">
+      <label for="adminKey">Admin password</label>
+      <input id="adminKey" name="key" type="password" required autocomplete="current-password">
+      <span class="hint">This is the ADMIN_KEY set in the Vercel project.</span>
+    </div>
+    <p class="notice notice-error" data-login-error hidden></p>
+    <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+  </form>
+</main>
+
+<!-- App -->
+<div class="admin-app" data-app hidden>
+  <aside class="admin-side">
+    <a class="admin-brand" href="/" target="_blank" rel="noopener"><img src="/assets/phbl_name.png" alt="PHBL Naturals" width="130" height="38"></a>
+    <nav aria-label="Admin">
+      <button type="button" data-view="dashboard" aria-current="page">Dashboard</button>
+      <button type="button" data-view="products">Products</button>
+      <button type="button" data-view="orders">Orders</button>
+      <button type="button" data-view="customers">Customers</button>
+      <button type="button" data-view="messages">Messages</button>
+      <button type="button" data-view="settings">Site settings</button>
+    </nav>
+    <button class="btn btn-ghost btn-sm" type="button" data-signout>Sign out</button>
+  </aside>
+
+  <main class="admin-main">
+    <!-- Dashboard -->
+    <section data-panel="dashboard">
+      <header class="admin-head"><h1>Dashboard</h1></header>
+      <div class="stat-grid" data-stats></div>
+      <div class="admin-two">
+        <div class="panel"><h2>Low stock</h2><div data-low-stock></div></div>
+        <div class="panel"><h2>Top products</h2><div data-top-products></div></div>
+      </div>
+    </section>
+
+    <!-- Products -->
+    <section data-panel="products" hidden>
+      <header class="admin-head">
+        <h1>Products</h1>
+        <div class="admin-tools">
+          <input class="input-sm" type="search" placeholder="Search products" data-product-search aria-label="Search products">
+          <button class="btn btn-primary btn-sm" type="button" data-new-product>Add product</button>
+        </div>
+      </header>
+      <div class="table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th></th></tr></thead>
+          <tbody data-product-rows></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Orders -->
+    <section data-panel="orders" hidden>
+      <header class="admin-head">
+        <h1>Orders</h1>
+        <div class="admin-tools">
+          <input class="input-sm" type="search" placeholder="Order no., name, phone" data-order-search aria-label="Search orders">
+          <select class="input-sm" data-order-status aria-label="Filter by status">
+            <option value="">All statuses</option>
+            <option>pending</option><option>confirmed</option><option>packed</option>
+            <option>shipped</option><option>delivered</option><option>cancelled</option>
+          </select>
+        </div>
+      </header>
+      <div class="table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th></tr></thead>
+          <tbody data-order-rows></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Customers -->
+    <section data-panel="customers" hidden>
+      <header class="admin-head"><h1>Customers</h1></header>
+      <div class="table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Orders</th><th>Spent</th><th>Joined</th></tr></thead>
+          <tbody data-customer-rows></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Messages -->
+    <section data-panel="messages" hidden>
+      <header class="admin-head"><h1>Messages &amp; subscribers</h1></header>
+      <div class="admin-two">
+        <div class="panel"><h2>Contact messages</h2><div data-messages></div></div>
+        <div class="panel"><h2>Newsletter subscribers</h2><div data-subscribers></div></div>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section data-panel="settings" hidden>
+      <header class="admin-head">
+        <h1>Site settings</h1>
+        <button class="btn btn-primary btn-sm" type="submit" form="settingsForm">Save changes</button>
+      </header>
+      <form id="settingsForm" class="settings-form" data-settings-form></form>
+    </section>
+  </main>
+</div>
+
+<!-- Product editor -->
+<dialog class="editor" data-editor>
+  <form class="form" method="dialog" data-editor-form>
+    <header class="admin-head">
+      <h2 data-editor-title>Add product</h2>
+      <button class="icon-btn" type="button" aria-label="Close" data-editor-close>✕</button>
+    </header>
+
+    <div class="editor-grid">
+      <div class="form">
+        <div class="field"><label for="p-name">Product name</label><input id="p-name" name="name" required maxlength="160"></div>
+        <div class="field-row">
+          <div class="field">
+            <label for="p-category">Category</label>
+            <input id="p-category" name="category" required list="categoryList" maxlength="60">
+            <datalist id="categoryList"><option>Skin Care</option><option>Hair Care</option><option>Body Care</option></datalist>
+          </div>
+          <div class="field"><label for="p-size">Size</label><input id="p-size" name="size" placeholder="100 ml" maxlength="40"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="p-price">Selling price (₹)</label><input id="p-price" name="price" type="number" min="0" step="1" required></div>
+          <div class="field"><label for="p-old">MRP (₹) <span class="hint">optional, shows a discount</span></label><input id="p-old" name="oldPrice" type="number" min="0" step="1"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="p-stock">Stock</label><input id="p-stock" name="stock" type="number" min="0" step="1" required></div>
+          <div class="field"><label for="p-badge">Badge <span class="hint">optional</span></label><input id="p-badge" name="badge" placeholder="Bestseller" maxlength="40"></div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="p-concern">Concern</label>
+            <select id="p-concern" name="concern" data-concern-select></select>
+          </div>
+          <div class="field"><label for="p-sort">Display order</label><input id="p-sort" name="sortOrder" type="number" min="0" step="1"></div>
+        </div>
+        <fieldset class="field">
+          <legend>Show in</legend>
+          <label class="check"><input type="checkbox" name="tag" value="bestseller"> Best sellers</label>
+          <label class="check"><input type="checkbox" name="tag" value="new"> New arrivals</label>
+          <label class="check"><input type="checkbox" name="tag" value="combo"> Combos &amp; gifts</label>
+        </fieldset>
+        <label class="check"><input type="checkbox" name="active" checked> Visible on the shop</label>
+      </div>
+
+      <div class="form">
+        <div class="field">
+          <span class="label">Photos <span class="hint">first photo is the main one</span></span>
+          <div class="photo-list" data-photos></div>
+          <label class="btn btn-ghost btn-sm upload-btn">
+            <input type="file" accept="image/jpeg,image/png,image/webp" multiple data-photo-input hidden>
+            Upload photos
+          </label>
+          <span class="hint" data-upload-status></span>
+        </div>
+        <div class="field"><label for="p-desc">Short description</label><textarea id="p-desc" name="desc" maxlength="600"></textarea></div>
+        <div class="field"><label for="p-ing">Key ingredients</label><textarea id="p-ing" name="ingredients" maxlength="2000"></textarea></div>
+        <div class="field"><label for="p-ben">Benefits</label><textarea id="p-ben" name="benefits" maxlength="2000"></textarea></div>
+        <div class="field"><label for="p-use">How to use</label><textarea id="p-use" name="usage" maxlength="2000"></textarea></div>
+      </div>
+    </div>
+
+    <p class="notice notice-error" data-editor-error hidden></p>
+    <footer class="editor-foot">
+      <button class="btn btn-ghost btn-sm danger" type="button" data-delete-product hidden>Delete product</button>
+      <span></span>
+      <button class="btn btn-ghost btn-sm" type="button" data-editor-close>Cancel</button>
+      <button class="btn btn-primary btn-sm" type="submit">Save product</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- Order detail -->
+<dialog class="editor" data-order-dialog>
+  <div data-order-detail></div>
+</dialog>
+
+<div class="toast" role="status" aria-live="polite" data-toast></div>
+<script type="module" src="/js/admin.js"></script>
+</body>
+</html>

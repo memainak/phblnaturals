@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- @head -->
+  <title>My account | Dr. Trinath's PHBL Naturals</title>
+  <meta name="robots" content="noindex">
+</head>
+<body>
+<!-- @header -->
+
+<main id="main" class="container">
+  <div class="page-head narrow" style="padding-bottom:32px">
+    <p class="crumbs"><a href="/">Home</a> / My account</p>
+    <h1 data-heading>My account</h1>
+  </div>
+
+  <div class="narrow" data-guest hidden>
+    <div class="tabs" role="tablist">
+      <button class="chip" type="button" role="tab" aria-pressed="true" data-tab="login">Sign in</button>
+      <button class="chip" type="button" role="tab" aria-pressed="false" data-tab="signup">Create account</button>
+    </div>
+    <p class="notice notice-error" data-error hidden></p>
+
+    <form class="panel form" data-login style="margin-top:16px">
+      <div class="field"><label for="li-id">Email or mobile number</label><input id="li-id" name="emailMobile" required autocomplete="username"></div>
+      <div class="field"><label for="li-pw">Password</label><input id="li-pw" name="password" type="password" required autocomplete="current-password"></div>
+      <button class="btn btn-primary" type="submit">Sign in</button>
+    </form>
+
+    <form class="panel form" data-signup hidden style="margin-top:16px">
+      <div class="field"><label for="su-name">Full name</label><input id="su-name" name="fullName" required autocomplete="name"></div>
+      <div class="field"><label for="su-id">Email or mobile number</label><input id="su-id" name="emailMobile" required autocomplete="username"></div>
+      <div class="field">
+        <label for="su-pw">Password</label>
+        <input id="su-pw" name="password" type="password" required minlength="8" autocomplete="new-password">
+        <span class="hint">At least 8 characters.</span>
+      </div>
+      <button class="btn btn-primary" type="submit">Create account</button>
+    </form>
+  </div>
+
+  <div class="narrow" data-member hidden>
+    <div class="panel" style="margin-bottom:24px">
+      <div class="row-between" style="flex-wrap:wrap;gap:12px">
+        <div><strong data-user-name></strong><p class="card-size" data-user-contact></p></div>
+        <button class="btn btn-ghost btn-sm" type="button" data-logout>Sign out</button>
+      </div>
+    </div>
+    <h2 style="font-size:24px;margin-bottom:16px">Your orders</h2>
+    <div data-orders style="display:grid;gap:16px"></div>
+  </div>
+</main>
+
+<!-- @footer -->
+<script type="module" src="/js/account.js"></script>
+</body>
+</html>

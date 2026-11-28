@@ -1,12 +1,12 @@
 # Deploying PHBL Naturals: Vercel + Supabase + GitHub
 
 - **GitHub** `memainak/phblnaturals`, every push to `main` redeploys
-- **Vercel** serves the storefront (`dist/`, built by `scripts/build-static.mjs`) and
+- **Vercel** serves the storefront (`dist/`, built by `scripts/build.mjs`) and
   runs the Express API as one function (`api/index.js`)
 - **Supabase** is the Postgres database
 
-The storefront folder is never modified. The build copies it and injects the
-`/storefront-api.js` tag into the copy.
+Pages live in `public/`; the build adds the shared header and footer and renders the
+policy pages into `dist/`. Uploaded product photos are served by the function at `/media/*`.
 
 ## 1. Supabase: get the connection string
 

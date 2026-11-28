@@ -1,5 +1,5 @@
-import { config } from './config.js';
 import { all, one, query } from './db.js';
+import { pricingRules } from './settings.js';
 import { HttpError, bad, posInt } from './util.js';
 
 /* --------------------------------------------------------------- products */
@@ -7,15 +7,24 @@ import { HttpError, bad, posInt } from './util.js';
 const PRODUCT_COLUMNS = `
   id, slug, name, category, price, old_price AS "oldPrice", badge, size, image,
   description AS "desc", ingredients, benefits, usage_text AS usage, stock,
-  active, sort_order AS "sortOrder"
+  active, sort_order AS "sortOrder", concern, tags, gallery
 `;
+
+const splitList = value =>
+  String(value ?? '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
 
 const shape = row =>
   row && {
     ...row,
     active: Boolean(row.active),
     inStock: row.stock > 0,
-    oldPrice: row.oldPrice ?? null
+    oldPrice: row.oldPrice ?? null,
+    concern: row.concern ?? '',
+    tags: splitList(row.tags).map(t => t.toLowerCase()),
+    gallery: splitList(row.gallery)
   };
 
 export async function listProducts({ includeInactive = false } = {}) {
@@ -138,7 +147,10 @@ export async function priceBasket(rawItems, paymentMethod = 'upi') {
   }
 
   const method = normalisePaymentMethod(paymentMethod);
-  const { freeShippingOver, shippingFlat, codFee } = config.pricing;
+  const { freeShippingOver, shippingFlat, codFee, codEnabled } = await pricingRules();
+  if (method === 'cod' && !codEnabled) {
+    throw bad('Cash on delivery is not available right now. Please pay online.');
+  }
 
   const shipping = subtotal >= freeShippingOver ? 0 : shippingFlat;
   const cod = method === 'cod' ? codFee : 0;

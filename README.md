@@ -1,28 +1,73 @@
 # PHBL Naturals
 
-The website for PHBL Naturals, the natural personal-care brand of Purusottam Homeo Bikash Lab
-(Bonded), West Bengal.
+The online store for Dr. Trinath's PHBL Naturals, the natural personal-care brand of
+Purusottam Homeo Bikash Lab (Bonded), West Bengal.
 
-## The website (current)
+- **Live site:** https://www.phblnaturals.com
+- **Admin panel:** https://www.phblnaturals.com/admin (sign in with the `ADMIN_KEY` set in Vercel)
 
-A normal website: plain HTML, CSS and vanilla JavaScript, with a small Node server for orders
-and Razorpay payments. No Shopify, no subscription, no platform fees.
+Plain HTML, CSS and JavaScript for the shop; a Node/Express API on a Vercel Function;
+Supabase Postgres for data. Every push to `main` on GitHub redeploys the site.
+
+## Project layout
+
+```
+public/            the storefront pages, as edited
+  index.html         home: hero + search, best sellers, new arrivals, shop by concern,
+                     collections, offer band, category rows, reviews, trust badges,
+                     combos, WhatsApp support
+  shop.html          all products, with category / concern / collection filters, search, sort
+  product.html       one product (?slug=...): photos, price, stock, add to cart, details
+  checkout.html      delivery details, cash on delivery or Razorpay
+  track.html         order tracking and the order-confirmed page
+  account.html       customer sign in / sign up and order history
+  admin.html         the admin panel
+  404.html
+  css/               site.css (storefront), admin.css
+  js/                core.js (cart, API, shared UI) + one script per page
+  assets/            product and banner images shipped with the site
+site/
+  partials/          head, header and footer, inserted into every page at build time
+  content/           privacy, refund and terms text
+  policy.html        layout for the three policy pages
+  business.json      business details used in the policies
+scripts/build.mjs  builds public/ + site/ into dist/
+api/index.js       the Vercel Function: serves /api/* and /media/*
+backend/           the Express API, database code and tests
+```
+
+## What the admin panel manages
+
+| Section | What you can do |
+| --- | --- |
+| Dashboard | Order counts, revenue, low-stock warnings, top sellers |
+| Products | Add, edit, hide or delete products; upload photos (the first is the main one); set price, MRP, stock, category, concern, badge and whether a product shows in Best sellers, New arrivals or Combos. Stock can be changed straight from the table |
+| Orders | Search and filter orders; change status (cancelling returns stock automatically) and payment status |
+| Customers | Registered customers with order count and total spent |
+| Messages | Contact messages and newsletter subscribers |
+| Site settings | Announcement bar, hero text and image, search suggestions, offer banner, shop-by-concern tiles, trust badges, customer reviews, free-delivery threshold, delivery charge, cash on delivery on/off and fee, WhatsApp and contact details, social links |
+
+Uploaded photos are resized in the browser and stored in the database, so there is no
+separate file storage to set up.
+
+To put a product under a "Shop by concern" tile, give the product the same **concern code**
+as the tile (for example `glow`). Tiles and their codes are edited in Site settings.
+
+## Run it locally
+
+No database server needed: without `DATABASE_URL` the API uses PGlite (real Postgres in
+WebAssembly) in `backend/data/`.
 
 ```bash
-cd server && npm install && npm start     # then open http://localhost:3000
+cd backend && npm install && cd .. && npm run dev
 ```
 
-- [`web/README.md`](web/README.md) — how to add products, photos, prices, offers and pages
-- [`server/README.md`](server/README.md) — payments, environment variables, hosting, going live
+Then open http://localhost:4000 and http://localhost:4000/admin. Local settings go in
+`backend/.env.local` (copy `backend/.env.example`).
 
+```bash
+npm run smoke   # 97 end-to-end checks
+npm run race    # 8 simultaneous checkouts for the last unit of stock
 ```
-web/      the website: HTML pages, CSS, JS, and the catalogue in web/data/*.json
-server/   order + payment API, which also serves web/
-```
 
-## The Shopify theme (previous)
-
-The earlier Shopify (Dawn-based) theme is still in this repo: `assets/`, `config/`, `layout/`,
-`locales/`, `sections/`, `snippets/`, `templates/`, `scripts/` and `data/`, documented in
-[`docs/SHOPIFY-THEME-README.md`](docs/SHOPIFY-THEME-README.md). It is unused by the standalone
-site and can be deleted once you are sure you are not going back to Shopify.
+Deployment and environment variables: see [DEPLOY.md](DEPLOY.md).

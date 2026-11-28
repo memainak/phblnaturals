@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import express from 'express';
 import { all, one, query } from '../db.js';
 import { requireAdmin } from '../middleware.js';
@@ -9,6 +10,7 @@ import {
   updateOrderStatus,
   updatePaymentStatus
 } from '../orders.js';
+import { getSettings, updateSettings } from '../settings.js';
 import { getProduct, listProducts } from '../store.js';
 import { bad, notFound, posInt, slugify, str } from '../util.js';
 
@@ -87,105 +89,200 @@ adminRouter.get('/products', async (_req, res) => {
   res.json({ ok: true, products: await listProducts({ includeInactive: true }) });
 });
 
-adminRouter.post('/products', async (req, res) => {
-  const name = str(req.body?.name, 160);
-  const category = str(req.body?.category, 60);
-  if (!name || !category) throw bad('A product needs at least a name and a category.');
+/** Accepts an array or a comma-separated string; returns a clean CSV string. */
+const csv = (value, { max = 20, pattern = null, lower = false } = {}) => {
+  const items = (Array.isArray(value) ? value : String(value ?? '').split(','))
+    .map(v => String(v).trim())
+    .map(v => (lower ? v.toLowerCase() : v))
+    .filter(Boolean)
+    .slice(0, max);
+  if (pattern) {
+    const badItem = items.find(v => !pattern.test(v));
+    if (badItem) throw bad(`"${badItem}" is not allowed here.`);
+  }
+  return [...new Set(items)].join(',');
+};
 
-  const slug = str(req.body?.slug, 120) || slugify(`${name}-${str(req.body?.size, 40)}`);
-  if (await one('SELECT 1 FROM products WHERE slug = $1', [slug])) {
-    throw bad(`A product with slug "${slug}" already exists.`);
+const IMAGE_URL =
+  /^(\/media\/[a-f0-9]{24}|\.?\/assets\/[\w .()-]+\.(png|jpe?g|webp|gif)|https:\/\/[^\s,]+)$/i;
+const TAG = /^[a-z0-9-]{1,30}$/;
+
+const image = v => {
+  const s = str(v, 300);
+  if (s && !IMAGE_URL.test(s)) {
+    throw bad('Image must be an uploaded image, a file in /assets, or an https:// link.');
+  }
+  return s;
+};
+
+/**
+ * Every editable product field: API name -> [column, parser]. One table drives
+ * create and update, so the two can never drift apart.
+ */
+const FIELDS = {
+  name: ['name', v => str(v, 160)],
+  slug: ['slug', v => slugify(str(v, 120))],
+  category: ['category', v => str(v, 60)],
+  price: ['price', v => posInt(v, { field: 'Price', min: 0 })],
+  oldPrice: ['old_price', v => (v == null || v === '' ? null : posInt(v, { field: 'MRP', min: 0 }))],
+  badge: ['badge', v => str(v, 40)],
+  size: ['size', v => str(v, 40)],
+  image: ['image', image],
+  gallery: ['gallery', v => csv(v, { max: 8 }).split(',').filter(Boolean).map(image).join(',')],
+  desc: ['description', v => str(v, 600)],
+  ingredients: ['ingredients', v => str(v, 2000)],
+  benefits: ['benefits', v => str(v, 2000)],
+  usage: ['usage_text', v => str(v, 2000)],
+  stock: ['stock', v => posInt(v, { field: 'Stock', min: 0 })],
+  active: ['active', v => v === true || v === 'true' || v === 1],
+  sortOrder: ['sort_order', v => posInt(v, { field: 'Sort order', min: 0 })],
+  concern: ['concern', v => str(v, 40).toLowerCase()],
+  tags: ['tags', v => csv(v, { max: 10, pattern: TAG, lower: true })]
+};
+
+// Older clients sent database column names; keep accepting them.
+const ALIASES = {
+  old_price: 'oldPrice',
+  description: 'desc',
+  usage_text: 'usage',
+  sort_order: 'sortOrder'
+};
+
+function parseFields(body) {
+  const out = {};
+  for (const [key, raw] of Object.entries(body ?? {})) {
+    const field = FIELDS[ALIASES[key] ?? key];
+    if (!field) continue;
+    out[field[0]] = field[1](raw);
+  }
+  return out;
+}
+
+adminRouter.post('/products', async (req, res) => {
+  const fields = parseFields(req.body);
+  if (!fields.name || !fields.category) throw bad('A product needs at least a name and a category.');
+  if (fields.price == null) throw bad('A product needs a price.');
+
+  fields.slug ||= slugify(`${fields.name}-${fields.size ?? ''}`);
+  if (await one('SELECT 1 FROM products WHERE slug = $1', [fields.slug])) {
+    throw bad(`Another product already uses the web address "${fields.slug}". Change the name or slug.`);
   }
 
   // Seeded ids are fixed, so a new product takes the next free id.
   const { next } = await one('SELECT COALESCE(MAX(id), 0) + 1 AS next FROM products');
+  fields.id = next;
+  fields.stock ??= 0;
+  fields.active ??= true;
+  fields.sort_order ??= 999;
 
-  const created = await one(
-    `INSERT INTO products (
-       id, slug, name, category, price, old_price, badge, size, image,
-       description, ingredients, benefits, usage_text, stock, active, sort_order
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
-     RETURNING id`,
-    [
-      next,
-      slug,
-      name,
-      category,
-      posInt(req.body?.price, { field: 'Price', min: 0 }),
-      req.body?.oldPrice == null ? null : posInt(req.body.oldPrice, { field: 'Old price', min: 0 }),
-      str(req.body?.badge, 40),
-      str(req.body?.size, 40),
-      str(req.body?.image, 300),
-      str(req.body?.description ?? req.body?.desc, 600),
-      str(req.body?.ingredients, 2000),
-      str(req.body?.benefits, 2000),
-      str(req.body?.usage, 2000),
-      req.body?.stock == null ? 0 : posInt(req.body.stock, { field: 'Stock', min: 0 }),
-      req.body?.active !== false,
-      req.body?.sortOrder == null ? 999 : posInt(req.body.sortOrder, { field: 'Sort order', min: 0 })
-    ]
+  const columns = Object.keys(fields);
+  await query(
+    `INSERT INTO products (${columns.join(', ')})
+     VALUES (${columns.map((_, i) => `$${i + 1}`).join(', ')})`,
+    Object.values(fields)
   );
 
-  res.status(201).json({ ok: true, product: await getProduct(created.id) });
+  res.status(201).json({ ok: true, product: await getProduct(next) });
 });
-
-const PATCHABLE = {
-  name: v => str(v, 160),
-  category: v => str(v, 60),
-  price: v => posInt(v, { field: 'Price', min: 0 }),
-  old_price: v => (v == null ? null : posInt(v, { field: 'Old price', min: 0 })),
-  badge: v => str(v, 40),
-  size: v => str(v, 40),
-  image: v => str(v, 300),
-  description: v => str(v, 600),
-  ingredients: v => str(v, 2000),
-  benefits: v => str(v, 2000),
-  usage_text: v => str(v, 2000),
-  stock: v => posInt(v, { field: 'Stock', min: 0 }),
-  active: v => Boolean(v),
-  sort_order: v => posInt(v, { field: 'Sort order', min: 0 })
-};
-
-const ALIASES = {
-  oldPrice: 'old_price',
-  desc: 'description',
-  sortOrder: 'sort_order',
-  usage: 'usage_text'
-};
 
 adminRouter.patch('/products/:id', async (req, res) => {
   const id = posInt(req.params.id, { field: 'Product id' });
   if (!(await getProduct(id))) throw notFound('Product not found.');
 
-  const sets = [];
-  const values = [];
-
-  for (const [key, raw] of Object.entries(req.body ?? {})) {
-    const column = ALIASES[key] ?? key;
-    const parse = PATCHABLE[column];
-    if (!parse) continue;
-    values.push(parse(raw));
-    sets.push(`${column} = $${values.length}`);
+  const fields = parseFields(req.body);
+  if ('name' in fields && !fields.name) throw bad('The name cannot be empty.');
+  if ('category' in fields && !fields.category) throw bad('The category cannot be empty.');
+  if (fields.slug) {
+    const clash = await one('SELECT id FROM products WHERE slug = $1 AND id <> $2', [fields.slug, id]);
+    if (clash) throw bad(`Another product already uses the web address "${fields.slug}".`);
+  } else {
+    delete fields.slug;
   }
 
-  if (!sets.length) throw bad('Nothing to update. Send at least one editable field.');
+  const columns = Object.keys(fields);
+  if (!columns.length) throw bad('Nothing to update. Send at least one editable field.');
 
-  values.push(id);
   await query(
-    `UPDATE products SET ${sets.join(', ')}, updated_at = now() WHERE id = $${values.length}`,
-    values
+    `UPDATE products SET ${columns.map((c, i) => `${c} = $${i + 1}`).join(', ')}, updated_at = now()
+     WHERE id = $${columns.length + 1}`,
+    [...Object.values(fields), id]
   );
 
   res.json({ ok: true, product: await getProduct(id) });
 });
 
-/** Products are deactivated rather than deleted, so past orders stay readable. */
+/**
+ * Deletes a product for good. Past orders are unaffected: each order line keeps
+ * its own copy of the name, size, image and price. Hide a product (active =
+ * false) to take it off the shop without deleting it.
+ */
 adminRouter.delete('/products/:id', async (req, res) => {
   const id = posInt(req.params.id, { field: 'Product id' });
   if (!(await getProduct(id))) throw notFound('Product not found.');
 
-  await query('UPDATE products SET active = FALSE, updated_at = now() WHERE id = $1', [id]);
-  res.json({ ok: true, product: await getProduct(id) });
+  await query('DELETE FROM products WHERE id = $1', [id]);
+  res.json({ ok: true, deleted: id });
+});
+
+/* ----------------------------------------------------------------- images */
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+const IMAGE_TYPES = {
+  'image/jpeg': b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  'image/png': b => b.subarray(0, 8).equals(PNG_SIGNATURE),
+  'image/webp': b =>
+    b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP'
+};
+
+/**
+ * Upload a product photo: POST the raw image bytes with its Content-Type. The
+ * admin panel shrinks photos in the browser first, so uploads stay small.
+ */
+adminRouter.post(
+  '/images',
+  express.raw({ type: Object.keys(IMAGE_TYPES), limit: '3mb' }),
+  async (req, res) => {
+    const mime = String(req.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    const check = IMAGE_TYPES[mime];
+    if (!check) throw bad('Upload a JPEG, PNG or WebP image.');
+    if (!Buffer.isBuffer(req.body) || req.body.length < 16) throw bad('The image was empty.');
+    if (!check(req.body)) throw bad('That file is not a valid image of the type it claims to be.');
+
+    const id = crypto.randomBytes(12).toString('hex');
+    await query('INSERT INTO images (id, mime, bytes, size) VALUES ($1, $2, $3, $4)', [
+      id,
+      mime,
+      req.body,
+      req.body.length
+    ]);
+
+    res.status(201).json({ ok: true, id, url: `/media/${id}`, size: req.body.length });
+  }
+);
+
+adminRouter.get('/images', async (_req, res) => {
+  const images = await all(
+    `SELECT id, mime, size, created_at AS "createdAt" FROM images ORDER BY created_at DESC LIMIT 200`
+  );
+  res.json({ ok: true, images: images.map(i => ({ ...i, url: `/media/${i.id}` })) });
+});
+
+adminRouter.delete('/images/:id', async (req, res) => {
+  const id = str(req.params.id, 40);
+  const { rowCount } = await query('DELETE FROM images WHERE id = $1', [id]);
+  if (!rowCount) throw notFound('Image not found.');
+  res.json({ ok: true, deleted: id });
+});
+
+/* --------------------------------------------------------------- settings */
+
+adminRouter.get('/settings', async (_req, res) => {
+  res.json({ ok: true, settings: await getSettings() });
+});
+
+adminRouter.put('/settings', async (req, res) => {
+  res.json({ ok: true, settings: await updateSettings(req.body) });
 });
 
 /* ------------------------------------------------- customers and messages */
