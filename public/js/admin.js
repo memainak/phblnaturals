@@ -110,7 +110,8 @@ $('[data-password-form]').addEventListener('submit', async event => {
     form.password.value = '';
     start();
   } catch (error) {
-    showLoginError(friendlyError(error));
+    if (error.code === 'phbl/verify-email') showLoginOk(error.message);
+    else showLoginError(friendlyError(error));
   } finally {
     button.disabled = false;
     button.textContent = 'Sign in';

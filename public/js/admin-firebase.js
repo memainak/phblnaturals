@@ -37,7 +37,7 @@ const MESSAGES = {
   'auth/user-not-found': WRONG,
   'auth/invalid-email': 'That email address does not look right.',
   'auth/user-disabled': 'This admin account has been disabled in Firebase.',
-  'auth/too-many-requests': 'Too many attempts. Wait a few minutes, or reset your password.',
+  'auth/too-many-requests': 'Too many attempts, or a verification email was sent very recently. Wait a few minutes and try again.',
   'auth/operation-not-allowed': 'Email/Password sign-in is not switched on in Firebase yet (Authentication → Sign-in method → Email/Password).',
   'auth/network-request-failed': 'Could not reach Google. Check your internet connection and try again.'
 };
@@ -48,6 +48,20 @@ export const friendlyError = error => MESSAGES[error?.code] || error?.message ||
 export async function signInWithPassword(email, password) {
   const { auth, instance } = await firebase();
   const credential = await auth.signInWithEmailAndPassword(instance, email, password);
+
+  // Accounts added in the Firebase console start unverified, and the server
+  // only accepts verified admin emails. Send the verification email once, and
+  // ask the admin to click it and sign in again.
+  if (!credential.user.emailVerified) {
+    await auth.sendEmailVerification(credential.user, { url: `${location.origin}/admin` });
+    auth.signOut(instance).catch(() => {});
+    const error = new Error(
+      `One-time step: we’ve emailed a verification link to ${email}. Click it (check spam too), then sign in again here.`
+    );
+    error.code = 'phbl/verify-email';
+    throw error;
+  }
+
   const idToken = await credential.user.getIdToken();
   // The shop keeps its own admin session; the Firebase one is not needed.
   auth.signOut(instance).catch(() => {});
