@@ -63,7 +63,9 @@ function sendFile(message) {
 export async function sendMail(message) {
   const transport = mailTransport();
   if (!transport) {
-    throw new HttpError(503, 'Email is not set up on this server yet, so sign-in codes cannot be sent. Use the admin key instead.');
+    const error = new HttpError(503, 'Email is not set up on this server yet, so sign-in codes cannot be sent. Use the admin key instead.');
+    error.expose = true; // safe and useful to show, even in production
+    throw error;
   }
   try {
     if (transport === 'resend') await sendResend(message);
@@ -71,6 +73,8 @@ export async function sendMail(message) {
     else sendFile(message);
   } catch (error) {
     console.error('[mail] send failed', error);
-    throw new HttpError(502, 'The sign-in email could not be sent. Please try again in a minute.');
+    const failure = new HttpError(502, 'The sign-in email could not be sent. Please try again in a minute.');
+    failure.expose = true;
+    throw failure;
   }
 }

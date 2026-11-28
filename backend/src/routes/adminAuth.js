@@ -55,7 +55,8 @@ adminAuthRouter.post('/request', rateLimit(5, 15 * 60_000), async (req, res) => 
       [email, codeHash(email, code), CODE_MINUTES]
     );
 
-    await sendMail({
+    try {
+      await sendMail({
       to: email,
       subject: `Your PHBL Naturals admin code: ${code}`,
       text:
@@ -69,7 +70,12 @@ adminAuthRouter.post('/request', rateLimit(5, 15 * 60_000), async (req, res) => 
            <p>It expires in ${CODE_MINUTES} minutes.</p>
            <p style="color:#4c5f51;font-size:14px">If you did not ask for this code, ignore this email. Nobody can sign in without it.</p>
          </div>`
-    });
+      });
+    } catch (error) {
+      // Nothing was delivered: clear the code so the admin can ask again at once.
+      await query('DELETE FROM admin_codes WHERE email = $1', [email]);
+      throw error;
+    }
   }
 
   res.json({ ok: true, message: GENERIC });

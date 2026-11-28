@@ -197,7 +197,7 @@ export function errorHandler(err, req, res, _next) {
   const body = {
     ok: false,
     error:
-      status >= 500 && config.env === 'production'
+      status >= 500 && config.env === 'production' && !err.expose
         ? 'Something went wrong on our side. Please try again.'
         : err.message || 'Request failed.'
   };
